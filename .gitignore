@@ -1,0 +1,29 @@
+# Local vendor material and emulator installations
+/mame/
+/Akai S1000 Service Part2/
+*.pdf
+*.rar
+*.zip
+*.bin
+*.rom
+*.img
+*.ic9
+*.ic10
+
+# Local analysis databases and generated output
+*.gpr
+*.rep/
+/akai_s1000_reverse_engineering/mame/
+/akai_s1000_reverse_engineering/ghidra_projects/
+/akai_s1000_reverse_engineering/outputs/
+/akai_s1000_reverse_engineering/docs/extracted_strings.txt
+/v440-midi-build*/
+
+# Local sample edits, hardware configuration, and editor data
+*.wav
+*.sfk
+*-piscsi-config*.json
+/.opencode/
+__pycache__/
+*.pyc
+.DS_Store

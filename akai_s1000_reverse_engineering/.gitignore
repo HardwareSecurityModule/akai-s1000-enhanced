@@ -1,0 +1,33 @@
+# .gitignore for Akai S1000 Reverse Engineering Project
+
+## Generated Files (do not commit)
+outputs/*.bin
+outputs/*.dump
+outputs/*.hex
+outputs/disassembly/.*
+*~
+*.pyc
+__pycache__/
+
+## IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+## Temporary analysis files
+temp/
+tmp/
+analysis_temp/*
+
+## Large ROM dumps (keep in .gitattributes instead)
+dumps/*.bin  # These are large, consider LFS
+dumps/*.hex
+
+# Editor backups
+*.[oat]
+
+# Compiled binaries if creating emulator
+build/
+dist/
