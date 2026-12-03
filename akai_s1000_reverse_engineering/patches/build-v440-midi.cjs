@@ -29,6 +29,11 @@ const hash = createHash('sha256').update(rom).digest('hex')
 if (hash !== '40f2f24ffc12a982726540b9df8697f719c20be7ee95943dc297ef4d7a6cef9c') {
     throw new Error(`Unsupported S1000 ROM SHA-256: ${hash}`)
 }
+// The OS header stores the decimal minor and major versions as little-endian words.
+const minorVersionOffset = 0x1c
+const minorVersion = 50
+const osVersion = `${rom.readUInt16LE(minorVersionOffset + 2)}.${minorVersion}`
+rom.writeUInt16LE(minorVersion, minorVersionOffset)
 if (rom.subarray(0x3d0, 0x3f0).some(byte => byte !== 0)) {
     throw new Error('Expected vacant MIDI controller storage in the interrupt vector table')
 }
@@ -84,7 +89,7 @@ try {
     }
     run('tar.exe', ['-a', '-cf', join(mameDirectory, 's1000.zip'), ...chipNames, ...soundRoms], { cwd: temporary })
     copyFileSync(join(stockDirectory, 'hd61830.zip'), join(mameDirectory, 'hd61830.zip'))
-    console.log(`Experimental 4.40 ROM pair written to ${output}`)
+    console.log(`Experimental ${osVersion} ROM pair written to ${output}`)
     console.log(`Patched MAME ROM directory ${mameDirectory}`)
 } finally {
     rmSync(join(temporary, 'payload.bin'), { force: true })

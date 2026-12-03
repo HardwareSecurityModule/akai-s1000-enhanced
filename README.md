@@ -1,6 +1,6 @@
 # Akai S1000 enhanced
 
-This project contains a reproducible patch for Akai S1000 OS 4.40 and notes from testing SCSI transfers through a PiSCSI-equipped Raspberry Pi Zero 2 W.
+This project builds Akai S1000 OS 4.50 with MIDI controller updates from stock OS 4.40 and includes notes from testing SCSI transfers through a PiSCSI-equipped Raspberry Pi Zero 2 W.
 
 ## Firmware patch
 
@@ -20,4 +20,4 @@ node akai_s1000_reverse_engineering/scripts/verify-v440-midi.cjs v440-midi-build
 
 The physical setup passed tests for listing resident samples, downloading and uploading PCM, reading program headers and keygroups, and creating a new program. The PiSCSI service was restored after each test. [Hardware setup, protocol, and test results](akai_s1000_reverse_engineering/docs/SCSI_BRIDGE.md)
 
-Stock and patched ROM images, manuals, emulator binaries, sampler exports, and machine-specific configuration are local inputs or outputs. The earlier [reverse-engineering notes](akai_s1000_reverse_engineering/README.md) contain provisional hypotheses from before the platform and firmware paths were identified. The v4.40 build and verification notes describe the tested implementation.
+Stock and patched ROM images, manuals, emulator binaries, sampler exports, and machine-specific configuration are local inputs or outputs. The earlier [reverse-engineering notes](akai_s1000_reverse_engineering/README.md) contain provisional hypotheses from before the platform and firmware paths were identified. The MIDI patch build and verification notes describe the tested implementation.

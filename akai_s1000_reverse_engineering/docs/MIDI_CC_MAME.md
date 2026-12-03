@@ -1,11 +1,11 @@
-﻿# S1000 4.40 MIDI controller patch
+# S1000 4.50 MIDI controller patch
 
 | Control | Behavior |
 | --- | --- |
 | CC74 | Sets cutoff for held and subsequent notes on the receiving MIDI channel. After the first CC74 on a channel, its value takes precedence over the program cutoff and filter envelope until restart. It uses the stock cutoff lookup table. |
 | CC20 | Sets the start of subsequent notes on the receiving channel. Values 0, 64, and 127 map to 1%, about 51%, and the last playable frame. The offset is calculated from the stock note start, including velocity modulation, to the earlier of the sample trim end and the initial playback boundary. Very short regions can quantize several values to the same frame. |
 
-The CPU EPROM pair and the emulator ROM folder are in `outputs/v440-midi`. The build is specific to OS 4.40. MAME reports checksum warnings for the modified ROMs. The original archives remain in `mame/roms`.
+The CPU EPROM pair and the emulator ROM folder are in `outputs/v440-midi`. The builder takes stock OS 4.40 and writes version 4.50 into the patched OS header. MAME loads the patched ROMs using its `v440` BIOS slot and reports checksum warnings for the modified ROMs. The original archives remain in `mame/roms`.
 
 ## Build and verify
 
