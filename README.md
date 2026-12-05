@@ -2,6 +2,8 @@
 
 This project builds Akai S1000 OS 4.50 with MIDI controller updates from stock OS 4.40 and includes notes from testing SCSI transfers through a PiSCSI-equipped Raspberry Pi Zero 2 W.
 
+**Tested on a real Akai S1000.** The sampler booted OS 4.50 from a patched PiSCSI disk image, and both CC74 cutoff and CC20 sample start worked on the hardware.
+
 ## Firmware patch
 
 - **CC74** sets cutoff for held and new notes on the receiving MIDI channel.
@@ -15,7 +17,7 @@ With Node.js and NASM installed, run this from the repository root using your ow
 node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "patched-4.50.hds"
 ```
 
-If NASM is outside your PATH, pass the path to its executable as the third argument. The script checks the stock OS file and writes a new image. Use an output filename that does not already exist. Mount the output on your SCSI disk emulator, then power on the S1000 with no floppy inserted. OS 4.50 must be newer than the version already in the sampler's ROM for automatic loading. CC74 and CC20 were tested on a physical S1000 booted from a patched PiSCSI image. [Disk image requirements and verification](akai_s1000_reverse_engineering/docs/MIDI_CC_MAME.md#disk-image-build)
+If NASM is outside your PATH, pass the path to its executable as the third argument. The script checks the stock OS file and writes a new image. Use an output filename that does not already exist. Mount the output on your SCSI disk emulator, then power on the S1000 with no floppy inserted. OS 4.50 must be newer than the version already in the sampler's ROM for automatic loading. [Disk image requirements and verification](akai_s1000_reverse_engineering/docs/MIDI_CC_MAME.md#disk-image-build)
 
 ### Build EPROM images
 
