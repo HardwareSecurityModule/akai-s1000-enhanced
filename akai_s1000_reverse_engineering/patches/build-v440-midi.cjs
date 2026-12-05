@@ -3,6 +3,7 @@ const { createHash } = require('node:crypto')
 const { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, rmdirSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
+const { installMidiHooks } = require('./v440-midi-hooks.cjs')
 
 const [destination, nasm = 'nasm'] = process.argv.slice(2)
 if (!destination) throw new Error('Usage: node build-v440-midi.cjs OUTPUT_DIRECTORY [NASM_EXECUTABLE]')
@@ -48,28 +49,7 @@ try {
     const blank = rom.subarray(cave - base, cave - base + payload.length)
     if (blank.some(byte => byte !== 0)) throw new Error('Payload region overlaps the stock firmware')
 
-    // Replace complete instructions. The payload replays displaced stock instructions.
-    function hook(address, hex, entry) {
-        const expected = Buffer.from(hex, 'hex')
-        const index = address - base
-        if (!rom.subarray(index, index + expected.length).equals(expected)) {
-            throw new Error(`Unexpected stock instruction at ${address.toString(16)}`)
-        }
-        const target = payload.readUInt16LE(2 * entry)
-        if (target < 12 || target >= payload.length) throw new Error('Invalid patch entry offset')
-        rom.fill(0x90, index, index + expected.length)
-        rom[index] = 0x9a
-        rom.writeUInt16LE(target, index + 1)
-        rom.writeUInt16LE(cave >> 4, index + 3)
-    }
-    hook(0xedd86, '80fa7a7215', 0) // CC dispatch
-    hook(0xf3d10, '03c183d200', 1) // Sample start before address packing
-    hook(0xf437d, 'a11a68efbac051', 2) // Voice's initial filter coefficient
-    hook(0xf4389, 'e8930a24fe', 3) // Voice's initial target
-    hook(0xf4828, 'e8f405bac051', 4)
-    hook(0xf4de0, 'e83c00bac051', 4)
-    hook(0xf4f5d, 'e8bffebac051', 4)
-    hook(0xf4e15, 'e80700baa051', 5)
+    installMidiHooks(rom, payload, cave >> 4)
     payload.copy(rom, cave - base)
 
     mkdirSync(output)

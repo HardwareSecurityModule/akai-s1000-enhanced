@@ -224,10 +224,17 @@ stock_coefficient:
     mov di, ax
     shl di, 1
     add di, 0C870h
-    ; Runtime CS:C870h corresponds to F000:3450h in the stock EPROM.
     push es
+%ifdef DISK_BOOT
+    ; Disk boot relocates the table to 0F69:C870h.
+    mov ax, 0F69h
+    mov es, ax
+    mov ax, es:[word di+0]
+%else
+    ; Runtime CS:C870h corresponds to F000:3450h in the stock EPROM.
     mov ax, 0F000h
     mov es, ax
     mov ax, es:[di+3450h-0C870h]
+%endif
     pop es
     ret

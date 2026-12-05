@@ -56,3 +56,10 @@ Channel 1 with values 0/0 and 127/127 produced identical voice-register traces i
 | Filter | At note start `F4380h` and `F438Eh` write the initial filter coefficient and target. MAME reports `51A0h = 754Ch` and `51C0h = 754Ch` for the stock test note. The trace also shows later target writes during playback. |
 
 ROM addresses above refer to the combined CPU image mapped from `E0000h`, with IC9 at even offsets and IC10 at odd offsets. The observed voice write PCs are in RAM and point past the I/O instruction.
+## Disk image build
+
+Use the [disk patch command in the README](../../README.md#patch-an-s1000-hard-disk-image) with your own raw S1000 hard disk image. The patcher expects an S1000 volume in the first volume slot of the first partition and one OS file in that volume. It checks the SHA-256 of the extracted OS file against the supported stock 4.40 disk build. Images containing a different OS build, including other revisions labeled 4.40, are rejected.
+
+The patcher uses the same MIDI assembly as the EPROM builder with the address adjustments needed by the disk loader. It updates the OS file and its directory version field to 4.50 in a new image, preserving the disk layout and contents outside those changes. The command needs Node.js, NASM and the input image. Stock ROMs and MAME are needed only for the separate EPROM workflow.
+
+The 4.50 image was booted in MAME and on a physical S1000 using PiSCSI at ID 5, LUN 0. Both CC74 and CC20 were confirmed on the physical sampler. If replacing a PiSCSI image, detach the old image before attaching the patched copy.
