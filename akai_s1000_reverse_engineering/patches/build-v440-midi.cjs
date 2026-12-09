@@ -32,10 +32,10 @@ if (hash !== '40f2f24ffc12a982726540b9df8697f719c20be7ee95943dc297ef4d7a6cef9c')
 }
 // The OS header stores the decimal minor and major versions as little-endian words.
 const minorVersionOffset = 0x1c
-const minorVersion = 50
+const minorVersion = 60
 const osVersion = `${rom.readUInt16LE(minorVersionOffset + 2)}.${minorVersion}`
 rom.writeUInt16LE(minorVersion, minorVersionOffset)
-if (rom.subarray(0x3d0, 0x3f0).some(byte => byte !== 0)) {
+if (rom.subarray(0x4a, 0xaa).some(Boolean) || rom.subarray(0x3fc, 0x400).some(Boolean)) {
     throw new Error('Expected vacant MIDI controller storage in the interrupt vector table')
 }
 const cave = 0xf9000
@@ -45,7 +45,7 @@ try {
     const payloadPath = join(temporary, 'payload.bin')
     run(nasm, ['-f', 'bin', join(__dirname, 'v440-midi.asm'), '-o', payloadPath])
     const payload = readFileSync(payloadPath)
-    if (payload.length < 12 || cave + payload.length > 0xffff0) throw new Error('Payload exceeds ROM padding')
+    if (cave + payload.length > 0xffff0) throw new Error('Payload exceeds ROM padding')
     const blank = rom.subarray(cave - base, cave - base + payload.length)
     if (blank.some(byte => byte !== 0)) throw new Error('Payload region overlaps the stock firmware')
 

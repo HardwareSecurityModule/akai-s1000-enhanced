@@ -27,10 +27,19 @@ s1000_flr_tap = ports:install_write_tap(0x5000, 0x5fff, "S1000 filter registers"
 local function check_controller_storage(offset)
     if machine.time:as_double() < 9 then return end
     local pc = address()
-    if pc < 0xf9000 or pc >= 0xfa000 then
+    if not ((pc >= 0xf9000 and pc < 0xfa000) or (pc >= 0x200 and pc < 0x3fc)) then
         print(("UNEXPECTED MIDI STORAGE ACCESS %04x PC=%05x"):format(offset, pc))
     end
 end
-s1000_cc_read_tap = program:install_read_tap(0x03d0, 0x03ef, "S1000 CC storage reads", check_controller_storage)
-s1000_cc_write_tap = program:install_write_tap(0x03d0, 0x03ef, "S1000 CC storage writes", check_controller_storage)
+s1000_cc_read_tap = program:install_read_tap(0x4a, 0xa9, "S1000 CC storage reads", check_controller_storage)
+s1000_cc_write_tap = program:install_write_tap(0x4a, 0xa9, "S1000 CC storage writes", check_controller_storage)
+s1000_envelope_tap = program:install_write_tap(0x3fc, 0x3ff, "S1000 envelope inputs", function(offset, data, mask)
+    if machine.time:as_double() < 10 then return end
+    if mask & 0xff ~= 0 then
+        print(("ENVELOPE %d %d"):format(offset - 0x3fc, data & 0xff))
+    end
+    if mask & 0xff00 ~= 0 then
+        print(("ENVELOPE %d %d"):format(offset - 0x3fc + 1, data >> 8))
+    end
+end)
 print("Loaded MIDI fixture " .. input)

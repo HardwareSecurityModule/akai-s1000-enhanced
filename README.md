@@ -1,23 +1,47 @@
 # Akai S1000 enhanced
 
-This project builds Akai S1000 OS 4.50 with MIDI controller updates from stock OS 4.40 and includes notes from testing SCSI transfers through a PiSCSI-equipped Raspberry Pi Zero 2 W.
+Firmware patch source and build tools for the Akai S1000. Supply your own stock OS 4.40 image to build a patched copy.
 
-**Tested on a real Akai S1000.** The sampler booted OS 4.50 from a patched PiSCSI disk image, and both CC74 cutoff and CC20 sample start worked on the hardware.
+**Tested on a real Akai S1000 with PiSCSI.** OS 4.60’s amplitude envelope controls and OS 4.64’s BIT workflow worked on the hardware. The earlier 4.50 disk build also passed the cutoff and sample-start tests.
 
-## Firmware patch
+## MIDI controls
 
-- **CC74** sets cutoff for held and new notes on the receiving MIDI channel.
-- **CC20** sets the start of the next note on that channel. Values 0–127 map from 1% to the last playable frame, bounded by the selected sample's trim end and initial playback boundary.
+The builds below are separate. Each control applies to its receiving MIDI channel.
 
-### Patch an S1000 hard disk image
+| Build | MIDI CC | Effect |
+| --- | --- | --- |
+| 4.60 | CC20 | Sample start for new notes. Values 0–127 span about 1% to the last playable frame, bounded by trim and the initial playback limit. |
+| 4.60 | CC74 | Filter cutoff for held and new notes. |
+| 4.60 | CC102 | ENV1 amplitude attack for new notes. |
+| 4.60 | CC103 | ENV1 amplitude decay for new notes. |
+| 4.60 | CC104 | ENV1 amplitude sustain for new notes. |
+| 4.60 | CC105 | ENV1 amplitude release for new notes. |
+| 4.64 BIT | CC106 | Bit depth for new notes. Held notes keep the copy they started with. |
+| 4.61 short-loop prototype | CC106, CC107 | Bit depth and sample-and-hold on a held 256-frame test sample. [Prototype setup](akai_s1000_reverse_engineering/docs/MIDI_CC_MAME.md#held-note-reduction-prototype) |
 
-With Node.js and NASM installed, run this from the repository root using your own raw Akai `.hds` image. Its first volume must contain the supported stock S1000 OS 4.40 disk file.
+### OS 4.64 BIT
 
-```text
-node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "patched-4.50.hds"
+Load one mono sample named `SAMPLE1-16`. Select it under **EDIT SAMPLE → ED.2 → PARA**, then press **BIT (F5)**. The sampler creates `SAMPLE1-10`, `SAMPLE1-8`, and `SAMPLE1-6` in RAM. Assign the clean `SAMPLE1-16` to the keygroup as usual. CC106 chooses a matching copy by name when a note starts.
+
+| CC106 value | Bit depth |
+| --- | --- |
+| 0–31 | Clean 16-bit |
+| 32–63 | 10-bit |
+| 64–95 | 8-bit |
+| 96–127 | 6-bit |
+
+Allow space for three additional copies in sample RAM. [BIT setup and verification](akai_s1000_reverse_engineering/docs/MIDI_CC_MAME.md#note-on-bit-depth-for-longer-samples)
+
+## Build a PiSCSI disk image
+
+With Node.js and NASM installed, run one of these commands from the repository root. Use your own raw Akai `.hds` image with the supported stock OS 4.40 disk file in its first volume.
+
+```powershell
+node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "patched-4.64.hds" --crush-note-on
+node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "patched-4.60.hds"
 ```
 
-If NASM is outside your PATH, pass the path to its executable as the third argument. The script checks the stock OS file and writes a new image. Use an output filename that does not already exist. Mount the output on your SCSI disk emulator, then power on the S1000 with no floppy inserted. OS 4.50 must be newer than the version already in the sampler's ROM for automatic loading. [Disk image requirements and verification](akai_s1000_reverse_engineering/docs/MIDI_CC_MAME.md#disk-image-build)
+If NASM is outside your PATH, pass its executable path as the third argument, before any build option. The script checks the stock OS file and writes to a new filename. Mount the output on PiSCSI, then power on the S1000 with no floppy inserted. Automatic loading requires a disk OS newer than the sampler’s ROM. Save any samples and programs in RAM before loading a new OS. [Disk image requirements](akai_s1000_reverse_engineering/docs/MIDI_CC_MAME.md#disk-image-build)
 
 ### Build EPROM images
 
@@ -34,4 +58,4 @@ node akai_s1000_reverse_engineering/scripts/verify-v440-midi.cjs v440-midi-build
 
 The physical setup passed tests for listing resident samples, downloading and uploading PCM, reading program headers and keygroups, and creating a new program. The PiSCSI service was restored after each test. [Hardware setup, protocol, and test results](akai_s1000_reverse_engineering/docs/SCSI_BRIDGE.md)
 
-Stock and patched ROM images, manuals, emulator binaries, sampler exports, and machine-specific configuration are local inputs or outputs. The earlier [reverse-engineering notes](akai_s1000_reverse_engineering/README.md) contain provisional hypotheses from before the platform and firmware paths were identified. The MIDI patch build and verification notes describe the tested implementation.
+This repository ships patch source, tools, and documentation. Stock firmware, generated ROMs and disk images, manuals, emulator binaries, and sampler exports are kept locally. The earlier [reverse-engineering notes](akai_s1000_reverse_engineering/README.md) contain provisional hypotheses. See the [build and verification guide](akai_s1000_reverse_engineering/docs/MIDI_CC_MAME.md) for the tested firmware paths.

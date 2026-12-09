@@ -3,12 +3,15 @@ cpu 186
 org 0
 
 ; Far entry offsets are read by the build script from this table.
-dw receive_cc, offset_sample, initial_filter, initial_target, target, current
+dw receive_cc, offset_sample, initial_filter, initial_target, target, current, prepare_envelope
 
-; Stock OS 4.40 uses DS=0 for MIDI and voice data. Slots F4h..FBh in
-; the interrupt vector table (03D0h..03EFh) are vacant in this ROM.
-cutoff_cc equ 03D0h
-start_cc equ 03E0h
+; Stock OS 4.40 uses DS=0. These bytes are vacant in the stock vector table.
+cutoff_cc equ 004Ah
+start_cc equ 005Ah
+envelope_cc equ 006Ah
+envelope_parameters equ 03FCh
+envelope1_offset equ 0Ch
+envelope_cc_base equ 102
 voice_table equ 06C76h
 voice_size equ 0D8h
 voice_channel equ 0Ah
@@ -23,6 +26,11 @@ receive_cc:
     je .cutoff
     cmp dl, 20
     je .start
+    cmp dl, envelope_cc_base
+    jb .stock
+    cmp dl, envelope_cc_base + 3
+    jbe .envelope
+.stock:
     cmp dl, 7Ah
     jae .return
     ; Replay the original branch to the stock CC < 122 dispatcher.
@@ -37,6 +45,22 @@ receive_cc:
     mov [start_cc+bx], dh
     pop dx
     pop bx
+    jmp short .return
+.envelope:
+    pusha
+    mov bl, dl
+    sub bl, envelope_cc_base
+    shl bl, 4
+    add bl, al
+    xor bh, bh
+    mov al, dh
+    mov cl, 99
+    mul cl
+    mov cl, 127
+    div cl
+    or al, 80h
+    mov [envelope_cc+bx], al
+    popa
     jmp short .return
 .cutoff:
     pusha
@@ -66,6 +90,35 @@ receive_cc:
     popa
 .return:
     pop bp
+    retf
+
+; Copy the selected keygroup's four envelope values to per-note scratch.
+; The stock calculators read this scratch so modulation and presets stay intact.
+prepare_envelope:
+    pusha
+    xor bx, bx
+    mov bl, [68BCh]
+    and bl, 15
+    lea di, [si+envelope1_offset]
+    mov si, envelope_parameters
+    mov cx, 4
+.parameter:
+    mov al, [envelope_cc+bx]
+    test al, al
+    js .override
+    mov al, es:[di]
+    jmp short .store
+.override:
+    and al, 7Fh
+.store:
+    mov [si], al
+    inc si
+    inc di
+    add bx, 16
+    loop .parameter
+    popa
+    mov al, es:[si+envelope1_offset+4]
+    xlatb
     retf
 
 ; The patched call takes the relative start in DX:AX.

@@ -9,7 +9,7 @@ const blockSize = 0x2000
 const rootDirectory = 0xca
 const fatOffset = 0x70a
 const stockVersion = 0x0428
-const patchedVersion = 0x0432
+const patchedVersion = 0x043c
 const stockOsHash = 'b4bb4cb71066764a4d658c9ee87b54257d672ca74b00653ef01578b88faaafbc'
 
 function findDiskOs(image) {
@@ -60,11 +60,11 @@ function findDiskOs(image) {
     return { entry, blocks, firmware }
 }
 
-function assembleDiskPayload(nasm) {
+function assembleDiskPayload(nasm, source) {
     const directory = mkdtempSync(join(tmpdir(), 's1000-disk-patch-'))
     const output = join(directory, 'payload.bin')
     try {
-        const result = spawnSync(nasm, ['-DDISK_BOOT', '-f', 'bin', join(__dirname, 'v440-midi.asm'), '-o', output], {
+        const result = spawnSync(nasm, ['-DDISK_BOOT', '-f', 'bin', join(__dirname, source), '-o', output], {
             encoding: 'utf8',
         })
         if (result.error) throw result.error
@@ -76,30 +76,84 @@ function assembleDiskPayload(nasm) {
     }
 }
 
-function main([source, destination, nasm = 'nasm', ...extra]) {
-    if (!source || !destination || extra.length) {
-        throw new Error('Usage: node patch-v450-hds.cjs INPUT.hds OUTPUT.hds [NASM_EXECUTABLE]')
+function installCrushHook(firmware, offset, expected, target, segment) {
+    const bytes = Buffer.from(expected, 'hex')
+    if (!firmware.subarray(offset, offset + bytes.length).equals(bytes)) {
+        throw new Error(`Unexpected stock instruction at ${offset.toString(16)}`)
+    }
+    firmware[offset] = 0x9a
+    firmware.writeUInt16LE(target, offset + 1)
+    firmware.writeUInt16LE(segment, offset + 3)
+    firmware.fill(0x90, offset + 5, offset + bytes.length)
+}
+
+function installBitMenu(firmware) {
+    const original = Buffer.from('(HOLD only)\x8a\x03\x38SLCT PARA TIME RATE', 'latin1')
+    const replacement = Buffer.from('(HOLD)\x8a\x03\x38SLCT PARA TIME RATE BIT ', 'latin1')
+    const footer = 0x2eab
+    const handler = 0xf9a1
+    const action = 0x2eea
+    if (original.length !== replacement.length
+        || !firmware.subarray(footer, footer + original.length).equals(original)
+        || firmware.readUInt16LE(action) !== 0x8dc0
+        || firmware.subarray(handler, handler + 15).some(Boolean)) {
+        throw new Error('Unexpected ED.2 menu layout')
+    }
+    replacement.copy(firmware, footer)
+    firmware.writeUInt16LE(0x8dc1, action)
+    // Return through the stock no-op handler when no sample is loaded.
+    // Otherwise flag the batch and jump to the ordinary COPY action.
+    Buffer.from('803ef8620074f8c6065c00ffe90000', 'hex').copy(firmware, handler)
+    firmware.writeInt16LE(0xa1b0 - (handler + 15), handler + 13)
+}
+
+function main([source, destination, ...options]) {
+    const mode = options.at(-1)
+    const heldCrush = mode === '--crush-prototype'
+    const noteCrush = mode === '--crush-note-on'
+    if (heldCrush || noteCrush) options.pop()
+    const [nasm = 'nasm'] = options
+    if (!source || !destination || options.length > 1) {
+        throw new Error('Usage: node patch-v450-hds.cjs INPUT.hds OUTPUT.hds [NASM_EXECUTABLE] [--crush-prototype | --crush-note-on]')
     }
     const image = readFileSync(source)
     const { entry, blocks, firmware } = findDiskOs(image)
-    const payload = assembleDiskPayload(nasm)
+    const assembly = heldCrush ? 'crush-prototype.asm' : noteCrush ? 'crush-note-on.asm' : 'v440-midi.asm'
+    const payload = assembleDiskPayload(nasm, assembly)
     // These vacant vectors are part of the disk OS region copied to low RAM.
-    const cave = 0x220
-    const controllerStorage = 0x3d0
-    if (cave + payload.length > controllerStorage || firmware.subarray(cave, 0x3f0).some(Boolean)) {
+    const cave = 0x200
+    const envelopeScratch = 0x3fc
+    const copyTail = 0x60
+    const mainBytes = noteCrush ? payload.readUInt16LE(8) : payload.length
+    if (cave + mainBytes > envelopeScratch || (noteCrush && copyTail + payload.length - mainBytes > 0xaa)
+        || firmware.subarray(cave, 0x400).some(Boolean) || firmware.subarray(0x4a, 0xaa).some(Boolean)) {
         throw new Error('Disk OS payload or controller storage overlaps stock data')
     }
-    installMidiHooks(firmware, payload, cave >> 4)
-    payload.copy(firmware, cave)
-    firmware.writeUInt16LE(patchedVersion, 0x1c)
-    image.writeUInt16LE(patchedVersion, entry + 22)
+    if (heldCrush || noteCrush) {
+        const dispatch = noteCrush ? payload.readUInt16LE(0) : 0
+        installCrushHook(firmware, 0xdd86, '80fa7a7215', dispatch, cave >> 4)
+        if (noteCrush) {
+            installCrushHook(firmware, 0x139bc, 'a3b8688ade', payload.readUInt16LE(2), cave >> 4)
+            installCrushHook(firmware, 0xbf40, '813e3c650001', payload.readUInt16LE(4), cave >> 4)
+            installCrushHook(firmware, 0xa1b6, '803ef862fa', payload.readUInt16LE(6), cave >> 4)
+            installCrushHook(firmware, 0xa224, 'e8e6f9e875d9', 0, copyTail >> 4)
+            payload.copy(firmware, copyTail, mainBytes)
+            installBitMenu(firmware)
+        }
+    } else {
+        installMidiHooks(firmware, payload, cave >> 4)
+    }
+    payload.copy(firmware, cave, 0, mainBytes)
+    const version = heldCrush ? 0x043d : noteCrush ? 0x0440 : patchedVersion
+    firmware.writeUInt16LE(version, 0x1c)
+    image.writeUInt16LE(version, entry + 22)
     let offset = 0
     for (const block of blocks) {
         firmware.copy(image, block * blockSize, offset, Math.min(offset + blockSize, firmware.length))
         offset += blockSize
     }
     writeFileSync(destination, image, { flag: 'wx' })
-    console.log(`Patched S1000 OS 4.50 disk image written to ${destination}`)
+    console.log(`Patched S1000 OS 4.${version & 0xff} disk image written to ${destination}`)
 }
 
 try {

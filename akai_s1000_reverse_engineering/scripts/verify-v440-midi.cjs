@@ -80,3 +80,27 @@ assert.ok(filterWrites(held[4], 0x51c0).includes(0x7ffe))
 for (const writes of held.slice(2, 5)) assert.deepEqual(noteStarts(writes), [])
 assert.deepEqual(noteStarts(held[6]), [447])
 console.log('CC74 changes a held voice. CC20 changes the next trigger without repositioning the held voice.')
+
+const ccBase = 102
+function envelopeInputs(events) {
+    const { stdout } = runMidi(events, patched)
+    assert.doesNotMatch(stdout, /UNEXPECTED MIDI STORAGE ACCESS/)
+    return [...stdout.matchAll(/^ENVELOPE (\d+) (\d+)$/gm)].map(match => match.slice(1).map(Number))
+}
+
+const baseline = envelopeInputs([noteOn, noteOff])
+assert.deepEqual(baseline.map(([parameter]) => parameter), [0, 1, 2, 3])
+const envelopeValues = [0, 32, 64, 127]
+const envelopeControls = envelopeValues.map((value, index) => [48, 0xb0, ccBase + index, value])
+assert.deepEqual(
+    envelopeInputs([...envelopeControls, noteOn, noteOff]),
+    [[0, 0], [1, 24], [2, 49], [3, 99]],
+)
+assert.deepEqual(
+    envelopeInputs([...envelopeControls.map(([delta, , cc, value]) => [delta, 0xb1, cc, value]), noteOn, noteOff]),
+    baseline,
+)
+const decayOnly = baseline.map(([parameter, value]) => [parameter, parameter === 1 ? 49 : value])
+assert.deepEqual(envelopeInputs([noteOn, [48, 0xb0, ccBase + 1, 64], noteOff, noteOn, noteOff]),
+    [...baseline, ...decayOnly])
+console.log('Four envelope controls have independent values, preserve untouched stages and affect only new notes on their channel.')

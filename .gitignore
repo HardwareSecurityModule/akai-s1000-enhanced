@@ -8,6 +8,8 @@
 *.rom
 *.img
 *.hds
+*.hd
+*.chd
 *.ic9
 *.ic10
 
@@ -19,6 +21,8 @@
 /akai_s1000_reverse_engineering/outputs/
 /akai_s1000_reverse_engineering/docs/extracted_strings.txt
 /v440-midi-build*/
+/cfg/
+/snap/
 
 # Local sample edits, hardware configuration, and editor data
 *.wav
