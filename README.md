@@ -2,7 +2,7 @@
 
 Firmware patch source and build tools for the Akai S1000. Supply your own stock OS 4.40 image to build a patched copy.
 
-**Tested on a real Akai S1000 with PiSCSI.** OS 4.60’s amplitude envelope controls and OS 4.64’s BIT workflow worked on the hardware. The earlier 4.50 disk build also passed the cutoff and sample-start tests.
+**Tested on a real Akai S1000 with PiSCSI.** OS 4.65’s BIT workflow with sample-rate reduction and OS 4.60’s amplitude envelope controls worked on the hardware. The earlier 4.50 disk build also passed the cutoff and sample-start tests.
 
 ## MIDI controls
 
@@ -16,19 +16,19 @@ The builds below are separate. Each control applies to its receiving MIDI channe
 | 4.60 | CC103 | ENV1 amplitude decay for new notes. |
 | 4.60 | CC104 | ENV1 amplitude sustain for new notes. |
 | 4.60 | CC105 | ENV1 amplitude release for new notes. |
-| 4.64 BIT | CC106 | Bit depth for new notes. Held notes keep the copy they started with. |
+| 4.65 BIT | CC106 | Bit depth and sample-rate reduction for new notes. Held notes keep the copy they started with. |
 | 4.61 short-loop prototype | CC106, CC107 | Bit depth and sample-and-hold on a held 256-frame test sample. [Prototype setup](akai_s1000_reverse_engineering/docs/MIDI_CC_MAME.md#held-note-reduction-prototype) |
 
-### OS 4.64 BIT
+### OS 4.65 BIT
 
 Load one mono sample named `SAMPLE1-16`. Select it under **EDIT SAMPLE → ED.2 → PARA**, then press **BIT (F5)**. The sampler creates `SAMPLE1-10`, `SAMPLE1-8`, and `SAMPLE1-6` in RAM. Assign the clean `SAMPLE1-16` to the keygroup as usual. CC106 chooses a matching copy by name when a note starts.
 
-| CC106 value | Bit depth |
-| --- | --- |
-| 0–31 | Clean 16-bit |
-| 32–63 | 10-bit |
-| 64–95 | 8-bit |
-| 96–127 | 6-bit |
+| CC106 value | Bit depth | Frames per hold |
+| --- | --- | --- |
+| 0–31 | Clean 16-bit | 1 |
+| 32–63 | 10-bit | 2 |
+| 64–95 | 8-bit | 4 |
+| 96–127 | 6-bit | 8 |
 
 Allow space for three additional copies in sample RAM. [BIT setup and verification](akai_s1000_reverse_engineering/docs/MIDI_CC_MAME.md#note-on-bit-depth-for-longer-samples)
 
@@ -37,7 +37,7 @@ Allow space for three additional copies in sample RAM. [BIT setup and verificati
 With Node.js and NASM installed, run one of these commands from the repository root. Use your own raw Akai `.hds` image with the supported stock OS 4.40 disk file in its first volume.
 
 ```powershell
-node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "patched-4.64.hds" --crush-note-on
+node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "patched-4.65.hds" --crush-note-on
 node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "patched-4.60.hds"
 ```
 

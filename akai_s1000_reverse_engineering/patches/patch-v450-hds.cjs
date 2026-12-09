@@ -144,7 +144,7 @@ function main([source, destination, ...options]) {
         installMidiHooks(firmware, payload, cave >> 4)
     }
     payload.copy(firmware, cave, 0, mainBytes)
-    const version = heldCrush ? 0x043d : noteCrush ? 0x0440 : patchedVersion
+    const version = heldCrush ? 0x043d : noteCrush ? 0x0441 : patchedVersion
     firmware.writeUInt16LE(version, 0x1c)
     image.writeUInt16LE(version, entry + 22)
     let offset = 0

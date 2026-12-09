@@ -40,15 +40,13 @@ function main([input, output, stem, ...extra]) {
     const original = readFileSync(input)
     const { start, length } = pcmData(original)
     mkdirSync(output)
-    for (const bits of [16, 10, 8, 6]) {
+    for (const [bits, hold] of [[16, 1], [10, 2], [8, 4], [6, 8]]) {
         const copy = Buffer.from(original)
-        const step = 1 << (16 - bits)
-        if (step > 1) {
-            for (let offset = start; offset < start + length; offset += 2) {
-                const word = copy.readInt16LE(offset)
-                const quantized = Math.round(word / step) * step
-                copy.writeInt16LE(Math.min(quantized, 32768 - step), offset)
-            }
+        const mask = (0xffff << (16 - bits)) & 0xffff
+        for (let offset = 0; offset < length; offset += 2) {
+            const heldOffset = offset - offset % (2 * hold)
+            const word = original.readUInt16LE(start + heldOffset)
+            copy.writeUInt16LE(word & mask, start + offset)
         }
         const name = `${stem}-${bits}.wav`
         writeFileSync(join(output, name), copy, { flag: 'wx' })

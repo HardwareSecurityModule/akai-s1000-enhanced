@@ -88,23 +88,23 @@ MAME verification covers disk boot, writes on a held note, and the sample-name a
 
 ## Note-on bit depth for longer samples
 
-OS 4.64 uses BIT in Sample Edit ED.2 and CC106 to select a bit-depth copy at note-on. Each voice keeps its selected copy for its lifetime. This separate test build uses stock MIDI behavior plus the note-on depth selector.
+OS 4.65 uses BIT in Sample Edit ED.2 to create copies with lower bit depth and a sample-and-hold effect. CC106 selects a copy at note-on. Each voice keeps its selected copy for its lifetime. This separate test build uses stock MIDI behavior plus the note-on selector.
 
 ```text
-node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "depth-4.64.hds" --crush-note-on
+node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "depth-4.65.hds" --crush-note-on
 ```
 
 1. Upload or load one **mono** loop named `RIFF-16`. Use a stem of one to nine characters so the name fits the S1000’s 12-character field.
-2. Select that sample under **EDIT SAMPLE → ED.2 → PARA** and press **BIT (F5)**. This runs the stock COPY operation for `RIFF-10`, `RIFF-8` and `RIFF-6`, quantizing only the destination audio. Allow enough free RAM for three copies. If the operation stops because of insufficient RAM or an existing name, it may have already created some copies.
+2. Select that sample under **EDIT SAMPLE → ED.2 → PARA** and press **BIT (F5)**. This runs the stock COPY operation for `RIFF-10`, `RIFF-8` and `RIFF-6` and processes only the destination audio. Allow enough free RAM for three copies. If the operation stops because of insufficient RAM or an existing name, it may have already created some copies. To regenerate 4.64 copies with the new effect, remove the old variants or use a fresh stem.
 3. In Program Edit, assign `RIFF-16` to the keygroup as usual. Send CC106 on the note’s MIDI channel before triggering it.
 
-| CC106 value | Depth |
-| --- | --- |
-| 0–31 | Clean |
-| 32–63 | 10-bit |
-| 64–95 | 8-bit |
-| 96–127 | 6-bit |
+| CC106 value | Depth | Frames per hold |
+| --- | --- | --- |
+| 0–31 | Clean 16-bit | 1 |
+| 32–63 | 10-bit | 2 |
+| 64–95 | 8-bit | 4 |
+| 96–127 | 6-bit | 8 |
 
 If a requested mono copy is missing or its length or trim differs, the voice plays the clean sample. All copies still use 16-bit sample RAM. Four copies of a 10-second mono sample at 44.1 kHz need about 3.36 MiB total.
 
-MAME verified the ED.2 BIT action, quantized PCM, and selection at every CC106 boundary while earlier notes were held. The test substitutes waveform-port readback because MAME 0.289 returns the address on that read. The 4.64 build also worked on the physical S1000 booted from PiSCSI.
+MAME verified the ED.2 BIT action, quantized PCM with frame holds across copy-buffer boundaries, and selection at every CC106 boundary while earlier notes were held. The test substitutes waveform-port readback because MAME 0.289 returns the address on that read. OS 4.65 BIT also worked on the physical S1000 booted from PiSCSI.

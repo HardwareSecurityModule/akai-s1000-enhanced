@@ -112,6 +112,7 @@ select_sample:
 
 suffixes dw 0601h, 0001h, 0A08h, 0A06h
 masks dw 0FFFFh, 0FFC0h, 0FF00h, 0FC00h
+hold_masks dw 1, 3, 7
 
 ; Find "-16" at the end of a padded Akai name. Return ES:DI at the "1".
 clean_suffix:
@@ -147,18 +148,28 @@ quantize_copy_chunk:
     jne .return
     cmp word [bp+12], 363Dh          ; Return from BE69h to A21Dh
     jne .return
-    mov al, [batch_state]
-    dec al
-    cmp al, 2
+    cmp byte [batch_state], 1
+    jb .return
+    cmp byte [batch_state], 3
     ja .return
     jcxz .return
     pusha
     xor bx, bx
-    mov bl, al
+    mov bl, [batch_state]
     shl bx, 1
-    mov ax, cs:[masks+bx+2]
+    mov di, cs:[masks+bx]
+    mov bx, cs:[hold_masks+bx-2]
+    ; Stock COPY transfers 2048-word chunks. Each hold length divides 2048,
+    ; so only the final chunk can end partway through a hold.
+    xor dx, dx
 .word:
-    and [si], ax
+    test dx, bx
+    jnz .held
+    mov ax, [si]
+    and ax, di
+.held:
+    mov [si], ax
+    inc dx
     add si, 2
     loop .word
     popa
