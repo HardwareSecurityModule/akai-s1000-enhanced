@@ -2,11 +2,7 @@
 
 ## Project Overview
 
-This project is dedicated to reverse engineering the firmware and operating system of the **Akai S1000 Professional Digital Sampling Workstation** (released circa 1984-1986). The S1000 was a pioneering digital sampler that featured:
-- 4MB RAM (256KB on-board + expandable)
-- Real-time audio processing
-- VST-style effects chain
-- Built-in sequencer and recording
+This project is dedicated to reverse engineering the firmware and operating system of the **Akai S1000 Professional Digital Sampling Workstation** (released circa 1984-1986). The S1000 was a pioneering digital sampler that featured full bandwidth 16-bit 44Khz range, with a digital filter that lacked resonance.
 
 ## Hardware Architecture
 
