@@ -64,7 +64,7 @@ function assembleDiskPayload(nasm, source, defines = []) {
     const directory = mkdtempSync(join(tmpdir(), 's1000-disk-patch-'))
     const output = join(directory, 'payload.bin')
     try {
-        const result = spawnSync(nasm, ['-DDISK_BOOT', ...defines, '-f', 'bin', join(__dirname, source), '-o', output], {
+        const result = spawnSync(nasm, ['-DDISK_BOOT', ...defines, '-I', join(__dirname, '/'), '-f', 'bin', join(__dirname, source), '-o', output], {
             encoding: 'utf8',
         })
         if (result.error) throw result.error
@@ -107,20 +107,108 @@ function installBitMenu(firmware) {
     firmware.writeInt16LE(0xa1b0 - (handler + 15), handler + 13)
 }
 
+function installGlideBridge(firmware, bridge, advance, segment) {
+    // Replay both stock periodic updates after stepping the glide.
+    if (!firmware.subarray(0x146a4, 0x146aa).equals(Buffer.from('e85401e83502', 'hex'))) {
+        throw new Error('Unexpected voice update instructions')
+    }
+    firmware[0x146a4] = 0xe8
+    firmware.writeInt16LE(0x8dc1 - 0xdac7, 0x146a5)
+    firmware.fill(0x90, 0x146a7, 0x146aa)
+    firmware[bridge] = 0x9a
+    firmware.writeUInt16LE(advance, bridge + 1)
+    firmware.writeUInt16LE(segment, bridge + 3)
+    firmware[bridge + 5] = 0xe8
+    firmware.writeInt16LE(0xdc1b - 0x8dc9, bridge + 6)
+    firmware[bridge + 8] = 0xe9
+    firmware.writeInt16LE(0xdcff - 0x8dcc, bridge + 9)
+    firmware[bridge + 11] = 0xe8
+    firmware.writeInt16LE(0xdf55 - 0x8dcf, bridge + 12)
+    firmware[bridge + 14] = 0xcb
+}
+
+function installPortamento(firmware, payload, segment, auto, wheels, mono, sh101) {
+    const bridge = 0xf9a1
+    const action = 0x81b8
+    const title = 0x36e9
+    const footerEnd = 0x37b3
+    const oldTitle = Buffer.from('PITCH & MOD (COMMON)')
+    if (firmware.subarray(bridge, bridge + 15).some(Boolean)
+        || firmware.subarray(action, action + 7).some(Boolean)
+        || !firmware.subarray(title, title + oldTitle.length).equals(oldTitle)
+        || firmware[footerEnd] !== 0xff || firmware.readUInt16LE(0x37d1) !== 0x8dc0) {
+        throw new Error('Unexpected portamento bridge or pitch page layout')
+    }
+    const entry = n => payload.readUInt16LE(22 + 2 * n)
+    firmware.writeUInt16LE(entry(0), 0xdd87)
+    installCrushHook(firmware, 0x13836, 'c606086800', entry(1), segment)
+    installCrushHook(firmware, 0x142d5, 'ff0686692bc0', entry(2), segment)
+    installCrushHook(firmware, 0x14bd0, 'e862ff0384a000', entry(3), segment)
+    installGlideBridge(firmware, bridge, entry(4), segment)
+    installCrushHook(firmware, 0x7a42, '8a1e5c642aff', entry(5), segment)
+    firmware[0x7a47] = 0xc3
+    installCrushHook(firmware, 0x9852, 'bff6a8be0000', entry(7), segment)
+    if (auto) installCrushHook(firmware, 0x14e38, '8ae28be88afe', entry(8), segment)
+    if (wheels) installCrushHook(firmware, 0x7927, '8a16c4620ad2', entry(9), segment)
+    if (mono) installCrushHook(firmware, 0x138d0, '268a4411a2fe67', entry(10), segment)
+    // Use ten title bytes for the F7 legend without moving the key table.
+    firmware.copyWithin(title + 10, title + oldTitle.length, footerEnd)
+    firmware.write('PITCH/MOD ', title, 'ascii')
+    firmware.write('      GLID', footerEnd - 10, 'ascii')
+    firmware[0x37bc] = 0x26
+    firmware[0x37d0] = 8
+    firmware.writeUInt16LE(action - 0x6be0, 0x37d1)
+    firmware[action] = 0x9a
+    firmware.writeUInt16LE(entry(6), action + 1)
+    firmware.writeUInt16LE(segment, action + 3)
+    firmware.writeUInt16LE(0xe0ff, action + 5)
+
+    const screen = Buffer.from(wheels
+        ? '\x8a\x00\x00PORTAMENTO        \x8a\x00\x0e  Mode   [OFF ]\x8a\x00\x1a  Time   [016 ]'
+          + '\x8a\x6c\x0e                \x8a\x6c\x1a[----------------]'
+          + '\x8a\x00\x29  CURSOR selects    DATA changes\x8a\x03\x38-10  -1   +1   +10  MODE\x8a\xd8\x38BACK\xff'
+        : auto
+        ? '\x8a\x00\x00PORTAMENTO OFF  016\x8a\x03\x38-1   +1   +10  MODE\x8a\xd8\x38BACK\xff'
+        : '\x8a\x00\x00PORTAMENTO OFF 016\x8a\x03\x38-1   +1   +10  ON/OFF\x8a\xd8\x38BACK\xff', 'latin1')
+    const keys = Buffer.from([0, 0, 0x20, 0x21, 0x22, 0x23, 0xe4, 0xe5, 0xe6, 0x27])
+    const actions = Buffer.alloc(24)
+    if (wheels) keys[6] = 0x24
+    const commands = wheels ? [5, 1, 2, 3, 4, 0, 0, 6] : [1, 2, 3, 4, 0, 0, 0, 6]
+    for (const [i, cmd] of commands.entries()) {
+        actions[3*i] = cmd
+        actions.writeUInt16LE(cmd ? action - 0x6be0 : 0x8dc0, 3*i+1)
+    }
+    if (sh101) {
+        // Borrow one space from each label, keeping the help and bar in place.
+        screen.write('[OFF  ]', 32, 'ascii')
+        screen.write('[010  ]', 50, 'ascii')
+    } else if (mono) screen.write('010', 52, 'ascii')
+    const key = 0x208 + screen.length
+    const table = key + keys.length
+    const fields = table + actions.length
+    if (fields >= (mono ? 0x2e0 : 0x3fc)) throw new Error('Glide page overlaps scratch')
+    for (const [i, ptr] of [0x208, table, fields, key].entries()) firmware.writeUInt16LE(ptr, 0x200 + 2*i)
+    Buffer.concat([screen, keys, actions, Buffer.from([0])]).copy(firmware, 0x208)
+}
+
 function main([source, destination, ...options]) {
     const mode = options.at(-1)
     const heldCrush = mode === '--crush-prototype'
     const noteCrush = mode === '--crush-note-on'
-    const release = mode === '--v61'
+    const glide = mode === '--v62'
+    const release = glide || mode === '--v61'
     if (heldCrush || noteCrush || release) options.pop()
     const [nasm = 'nasm'] = options
     if (!source || !destination || options.length > 1) {
-        throw new Error('Usage: node patch-v450-hds.cjs INPUT.hds OUTPUT.hds [NASM_EXECUTABLE] [--crush-prototype | --crush-note-on | --v61]')
+        throw new Error('Usage: node patch-v450-hds.cjs INPUT.hds OUTPUT.hds [NASM_EXECUTABLE] [--crush-prototype | --crush-note-on | --v61 | --v62]')
     }
     const image = readFileSync(source)
     const { entry, blocks, firmware } = findDiskOs(image)
     const assembly = heldCrush ? 'crush-prototype.asm' : noteCrush ? 'crush-note-on.asm' : 'v440-midi.asm'
-    const payload = assembleDiskPayload(nasm, assembly, release ? ['-DENV2_CC', '-DATTACK_TRACK'] : [])
+    const defines = release ? ['-DENV2_CC', '-DATTACK_TRACK'] : []
+    if (glide) defines.push('-DPORTAMENTO', '-DAUTO_GLIDE', '-DGLIDE_WHEELS', '-DMONO_101',
+        '-DSH101_LABEL', '-DSQUARE_TEST', '-DSQUARE_LEGATO', '-DSQUARE_SUSTAIN')
+    const payload = assembleDiskPayload(nasm, assembly, defines)
     // These vacant vectors are part of the disk OS region copied to low RAM.
     const cave = 0x200
     const envelopeScratch = 0x3fc
@@ -145,6 +233,10 @@ function main([source, destination, ...options]) {
         installCrushHook(firmware, 0x14067, '268a4407d7', payload.readUInt16LE(16), segment)
         installCrushHook(firmware, 0x14070, '268a4408b62b', payload.readUInt16LE(18), segment)
         installCrushHook(firmware, 0x140f8, 'bf30608ac4', payload.readUInt16LE(20), segment)
+        if (glide) {
+            installPortamento(firmware, payload, segment, true, true, true, true)
+            installCrushHook(firmware, 0xa408, 'e820fee9e9f7', payload.readUInt16LE(44), segment)
+        }
         payload.copy(firmware, offset)
     } else if (heldCrush || noteCrush) {
         const dispatch = noteCrush ? payload.readUInt16LE(0) : 0
@@ -161,7 +253,7 @@ function main([source, destination, ...options]) {
         installMidiHooks(firmware, payload, cave >> 4)
     }
     if (!release) payload.copy(firmware, cave, 0, mainBytes)
-    const version = release ? 0x060a : heldCrush ? 0x043d : noteCrush ? 0x0441 : patchedVersion
+    const version = glide ? 0x0614 : release ? 0x060a : heldCrush ? 0x043d : noteCrush ? 0x0441 : patchedVersion
     firmware.writeUInt16LE(version, 0x1c)
     // At boot, 040D copies the major version from 001E to 001D.
     if (release) firmware[0x1e] = version >> 8

@@ -2,6 +2,14 @@
 
 Firmware patch source and build tools for the Akai S1000. Supply your own stock OS 4.40 image to build a patched copy, I won't host Akai OS images here. I developed this on my own S1000, so its well-tested. I am adding small features at a time, with a focus on musical usability rather than throwing the kitchen sink at it, but will no doubt end up there anyway! Made by machine, directed by human.
 
+## Akai S1000 Enhanced OS 6.2
+
+Play a bass line with short gaps, then overlap just the notes you want to slide. **AUTO** gives each new note its own attack. **SH101** lets a whole phrase share one attack and one filter sweep. All nine MIDI controls from 6.1 are still available.
+
+Select **02 SQUARE TEST** for a ready-to-play square bass with SH101 legato. Open **EDIT PROG → PTCH → F7 GLID** and try F5 MODE to compare OFF, ON, AUTO and SH101. CC5 controls glide time, CC65 switches glide on and off, and CC68 selects every-note or overlap-only glide.
+
+[OS 6.2 release notes, playing tips and installation](akai_s1000_reverse_engineering/docs/RELEASE-6.2.md)
+
 ## Akai S1000 Enhanced 6.1
 
 Control sample start, the filter and ENV1 from a sequencer or MIDI controller. **CC75, CC76 and CC106 are new since 4.60.** CC74 now moves the base cutoff while keeping the programmed filter envelope and key follow active, even when you move the knob during a held note.
@@ -70,6 +78,7 @@ Allow space for three additional copies in sample RAM. [BIT setup and verificati
 With Node.js and NASM installed, run one of these commands from the repository root. Use your own raw Akai `.hds` image with the supported stock OS 4.40 disk file in its first volume.
 
 ```powershell
+node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "S1000-6.20.hds" --v62
 node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "S1000-6.10.hds" --v61
 node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "patched-4.65.hds" --crush-note-on
 node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "patched-4.60.hds"

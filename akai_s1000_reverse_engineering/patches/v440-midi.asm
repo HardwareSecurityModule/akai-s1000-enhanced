@@ -8,6 +8,21 @@ dw receive_cc, offset_sample, initial_filter, initial_target, target, current, p
 dw filter_depth, filter_base, key_follow
 %ifdef ATTACK_TRACK
 dw track_attack
+%ifdef PORTAMENTO
+dw glide_cc, note_on, initialize_voice, pitch, advance, resolve_glide, glide_action, purge_glide
+%ifdef AUTO_GLIDE
+dw glide_note_off
+%ifdef GLIDE_WHEELS
+dw glide_wheels
+%ifdef MONO_101
+dw mono_program
+%ifdef SQUARE_TEST
+dw square_test
+%endif
+%endif
+%endif
+%endif
+%endif
 attack_cc: times 16 db 0
 pending_cutoff: db 0
 voice_cutoff: times 16 db 0
@@ -560,4 +575,11 @@ shift_voice:
 .done:
     popa
     ret
+%endif
+
+%ifdef PORTAMENTO
+%include "portamento.inc"
+%ifdef SQUARE_TEST
+%include "square-test.inc"
+%endif
 %endif
