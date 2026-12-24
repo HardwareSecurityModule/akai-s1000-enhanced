@@ -39,4 +39,4 @@ node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "S100
 
 Keep your original disk. Save samples and programs in RAM before rebooting. Mount the new image on PiSCSI and boot without a floppy. The default build without the flag still produces 4.60.
 
-The performance controls were tested on a physical S1000 as development build 4.69. The 6.10 image differs only in five version bytes. It booted and passed the MIDI regression in MAME. The renumbered image has yet to be auditioned on the rack.
+**Akai S1000 Enhanced 6.1 (OS 6.10) was successfully tested on a physical Akai S1000 with PiSCSI.** It also booted and passed the MIDI regression tests in MAME.
