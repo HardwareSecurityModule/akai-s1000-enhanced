@@ -60,11 +60,11 @@ function findDiskOs(image) {
     return { entry, blocks, firmware }
 }
 
-function assembleDiskPayload(nasm, source) {
+function assembleDiskPayload(nasm, source, defines = []) {
     const directory = mkdtempSync(join(tmpdir(), 's1000-disk-patch-'))
     const output = join(directory, 'payload.bin')
     try {
-        const result = spawnSync(nasm, ['-DDISK_BOOT', '-f', 'bin', join(__dirname, source), '-o', output], {
+        const result = spawnSync(nasm, ['-DDISK_BOOT', ...defines, '-f', 'bin', join(__dirname, source), '-o', output], {
             encoding: 'utf8',
         })
         if (result.error) throw result.error
@@ -111,25 +111,42 @@ function main([source, destination, ...options]) {
     const mode = options.at(-1)
     const heldCrush = mode === '--crush-prototype'
     const noteCrush = mode === '--crush-note-on'
-    if (heldCrush || noteCrush) options.pop()
+    const release = mode === '--v61'
+    if (heldCrush || noteCrush || release) options.pop()
     const [nasm = 'nasm'] = options
     if (!source || !destination || options.length > 1) {
-        throw new Error('Usage: node patch-v450-hds.cjs INPUT.hds OUTPUT.hds [NASM_EXECUTABLE] [--crush-prototype | --crush-note-on]')
+        throw new Error('Usage: node patch-v450-hds.cjs INPUT.hds OUTPUT.hds [NASM_EXECUTABLE] [--crush-prototype | --crush-note-on | --v61]')
     }
     const image = readFileSync(source)
     const { entry, blocks, firmware } = findDiskOs(image)
     const assembly = heldCrush ? 'crush-prototype.asm' : noteCrush ? 'crush-note-on.asm' : 'v440-midi.asm'
-    const payload = assembleDiskPayload(nasm, assembly)
+    const payload = assembleDiskPayload(nasm, assembly, release ? ['-DENV2_CC', '-DATTACK_TRACK'] : [])
     // These vacant vectors are part of the disk OS region copied to low RAM.
     const cave = 0x200
     const envelopeScratch = 0x3fc
     const copyTail = 0x60
     const mainBytes = noteCrush ? payload.readUInt16LE(8) : payload.length
-    if (cave + mainBytes > envelopeScratch || (noteCrush && copyTail + payload.length - mainBytes > 0xaa)
+    if ((!release && cave + mainBytes > envelopeScratch) || (noteCrush && copyTail + payload.length - mainBytes > 0xaa)
         || firmware.subarray(cave, 0x400).some(Boolean) || firmware.subarray(0x4a, 0xaa).some(Boolean)) {
         throw new Error('Disk OS payload or controller storage overlaps stock data')
     }
-    if (heldCrush || noteCrush) {
+    if (release) {
+        // Use the diagnostic display scratch area. Keep the MIDI input ring at 0100h free.
+        const offset = 0x17180
+        const segment = 0x3a64
+        const monitor = 0x180ba
+        if (offset + payload.length >= monitor - 0x40 || firmware.subarray(offset, offset + payload.length).some(Boolean)
+            || !firmware.subarray(monitor, monitor + 11).equals(Buffer.from('f9eb01f8501eb8003a8ed8', 'hex'))) {
+            throw new Error('Unexpected diagnostic monitor layout')
+        }
+        Buffer.from('eb01905589e5816606fffe5dcf', 'hex').copy(firmware, monitor)
+        installMidiHooks(firmware, payload, segment)
+        installCrushHook(firmware, 0x1419d, '268a440bd7', payload.readUInt16LE(14), segment)
+        installCrushHook(firmware, 0x14067, '268a4407d7', payload.readUInt16LE(16), segment)
+        installCrushHook(firmware, 0x14070, '268a4408b62b', payload.readUInt16LE(18), segment)
+        installCrushHook(firmware, 0x140f8, 'bf30608ac4', payload.readUInt16LE(20), segment)
+        payload.copy(firmware, offset)
+    } else if (heldCrush || noteCrush) {
         const dispatch = noteCrush ? payload.readUInt16LE(0) : 0
         installCrushHook(firmware, 0xdd86, '80fa7a7215', dispatch, cave >> 4)
         if (noteCrush) {
@@ -143,9 +160,11 @@ function main([source, destination, ...options]) {
     } else {
         installMidiHooks(firmware, payload, cave >> 4)
     }
-    payload.copy(firmware, cave, 0, mainBytes)
-    const version = heldCrush ? 0x043d : noteCrush ? 0x0441 : patchedVersion
+    if (!release) payload.copy(firmware, cave, 0, mainBytes)
+    const version = release ? 0x060a : heldCrush ? 0x043d : noteCrush ? 0x0441 : patchedVersion
     firmware.writeUInt16LE(version, 0x1c)
+    // At boot, 040D copies the major version from 001E to 001D.
+    if (release) firmware[0x1e] = version >> 8
     image.writeUInt16LE(version, entry + 22)
     let offset = 0
     for (const block of blocks) {
@@ -153,7 +172,7 @@ function main([source, destination, ...options]) {
         offset += blockSize
     }
     writeFileSync(destination, image, { flag: 'wx' })
-    console.log(`Patched S1000 OS 4.${version & 0xff} disk image written to ${destination}`)
+    console.log(`Patched S1000 OS ${version >> 8}.${String(version & 0xff).padStart(2, '0')} disk image written to ${destination}`)
 }
 
 try {

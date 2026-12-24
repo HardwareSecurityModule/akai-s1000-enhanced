@@ -4,7 +4,38 @@ Firmware patch source and build tools for the Akai S1000. Supply your own stock 
 
 **Tested on a real Akai S1000 with PiSCSI.** OS 4.65’s BIT workflow with sample-rate reduction and OS 4.60’s amplitude envelope controls worked on the hardware. The earlier 4.50 disk build also passed the cutoff and sample-start tests.
 
-## MIDI controls
+## Akai S1000 Enhanced 6.1
+
+Control sample start, the filter and ENV1 from a sequencer or MIDI controller. **CC75, CC76 and CC106 are new since 4.60.** CC74 now moves the base cutoff while keeping the programmed filter envelope and key follow active, even when you move the knob during a held note.
+
+### MIDI controller map
+
+All nine controls receive values from 0 to 127 independently on each MIDI channel. CC74 affects held and new notes. The other eight take effect when you play the next note.
+
+| CC | Control | What you hear |
+| --- | --- | --- |
+| 20 | Sample start | Move from about 1% into the playable region to its last playable frame. Trim, playback boundaries and velocity still affect the start. Even 0 skips a little of the transient. |
+| 74 | Filter cutoff | Sweep from low to high. ENV2 and key follow work around this base, within the filter limits. |
+| 75 | ENV2 → filter amount | 0 gives −50, 64 gives zero and 127 gives +50. Negative values invert the sweep. ENV2 pitch amount stays independent. |
+| 76 | Filter key follow | 0 gives −24, 64 gives zero and 127 gives +24. Positive values make higher notes brighter. |
+| 102 | ENV1 attack | Set the base rise time from 0 to 99. |
+| 103 | ENV1 decay | Set the time control for the fall toward sustain from 0 to 99. |
+| 104 | ENV1 sustain | Set the held level from 0 to 99. |
+| 105 | ENV1 release | Set the release time control from 0 to 99. Send it before note-on, even though you hear it at key-off. |
+| 106 | ENV1 attack key follow | 0 makes higher notes attack faster, 64 disables tracking and 127 makes higher notes attack more slowly. |
+
+### What happens to the front panel?
+
+- **Start with the program.** Until a CC arrives, the sampler uses the corresponding program or keygroup value. Send only CC74 and you can still edit ENV2 amount and key follow on the FILTER page. CC75 and CC76 each take over only their own setting.
+- **Overrides stay on the channel.** They leave the displayed and saved program values intact. Changing programs on that channel can carry the overrides into the next sound. Save your automation in the sequencer. To restore panel control, save your work, reboot and prevent your sequencer from resending those CCs.
+- **Centre means zero modulation.** CC75 or CC76 at 64 overrides a nonzero panel value with zero. To keep the panel setting, leave that CC unsent. Watch for automatic knob snapshots when a project opens.
+- **Attack tracking adds to the existing attack.** MIDI note 64 stays unchanged. At full tracking the attack changes by 12 parameter steps per octave, limited to 0–99. It builds on the panel attack or CC102 and the original velocity response. The original key-to-decay/release setting still works independently.
+
+**Try it.** Set ENV1 attack to 50, turn off velocity-to-attack modulation and play MIDI notes 52, 64 and 76 at the same velocity. With CC106 at 127, expect attack settings of 38, 50 and 62 before any other offsets. Send 0 to reverse the pattern or 64 for equal attacks.
+
+[6.1 installation, compatibility and test notes](akai_s1000_reverse_engineering/docs/RELEASE-6.1.md). The stock diagnostic monitor is unavailable in 6.1. CC106 in the separate BIT build controls bit depth.
+
+## Earlier and separate builds
 
 The builds below are separate. Each control applies to its receiving MIDI channel.
 
@@ -37,13 +68,14 @@ Allow space for three additional copies in sample RAM. [BIT setup and verificati
 With Node.js and NASM installed, run one of these commands from the repository root. Use your own raw Akai `.hds` image with the supported stock OS 4.40 disk file in its first volume.
 
 ```powershell
+node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "S1000-6.10.hds" --v61
 node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "patched-4.65.hds" --crush-note-on
 node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "patched-4.60.hds"
 ```
 
 If NASM is outside your PATH, pass its executable path as the third argument, before any build option. The script checks the stock OS file and writes to a new filename. Mount the output on PiSCSI, then power on the S1000 with no floppy inserted. Automatic loading requires a disk OS newer than the sampler’s ROM. Save any samples and programs in RAM before loading a new OS. [Disk image requirements](akai_s1000_reverse_engineering/docs/MIDI_CC_MAME.md#disk-image-build)
 
-### Build EPROM images
+### Build 4.60 EPROM images
 
 The patch passed register-level tests in MAME with the built-in test program. Physical playback with these patched EPROMs remains untested. [Build and MAME verification](akai_s1000_reverse_engineering/docs/MIDI_CC_MAME.md)
 

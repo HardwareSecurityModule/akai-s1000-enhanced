@@ -4,6 +4,17 @@ org 0
 
 ; Far entry offsets are read by the build script from this table.
 dw receive_cc, offset_sample, initial_filter, initial_target, target, current, prepare_envelope
+%ifdef ENV2_CC
+dw filter_depth, filter_base, key_follow
+%ifdef ATTACK_TRACK
+dw track_attack
+attack_cc: times 16 db 0
+pending_cutoff: db 0
+voice_cutoff: times 16 db 0
+%endif
+depth_cc: times 16 db 0
+follow_cc: times 16 db 0
+%endif
 
 ; Stock OS 4.40 uses DS=0. These bytes are vacant in the stock vector table.
 cutoff_cc equ 004Ah
@@ -22,6 +33,44 @@ voice_active equ 0B8h
 receive_cc:
     push bp
     mov bp, sp
+%ifdef ATTACK_TRACK
+    cmp dl, 106
+    jne .other_cc
+    pusha
+    xor bx, bx
+    mov bl, al
+    ; Signed steps per semitone in units of 1/64. Zero is neutral.
+    mov al, dh
+    or al, 80h
+    mov cl, 64
+    call bipolar
+    mov cs:[attack_cc+bx], al
+    popa
+    pop bp
+    retf
+.other_cc:
+%endif
+%ifdef ENV2_CC
+    cmp dl, 75
+    jb .other
+    cmp dl, 76
+    ja .other
+    push bx
+    push dx
+    mov bl, al
+    xor bh, bh
+    cmp dl, 75
+    je .save
+    add bl, 16
+.save:
+    or dh, 80h
+    mov cs:[depth_cc+bx], dh
+    pop dx
+    pop bx
+    pop bp
+    retf
+.other:
+%endif
     cmp dl, 74
     je .cutoff
     cmp dl, 20
@@ -70,7 +119,12 @@ receive_cc:
     or dh, 80h
     mov [cutoff_cc+bx], dh
     mov ch, bl
+%ifdef ATTACK_TRACK
+    call expand_cutoff
+    xor bx, bx
+%else
     call cc_coefficient
+%endif
     mov si, voice_table
     mov dx, 51A0h
 .update_voice:
@@ -78,11 +132,17 @@ receive_cc:
     je .next_voice
     cmp [si+voice_channel], ch
     jne .next_voice
+%ifdef ATTACK_TRACK
+    call shift_voice
+.next_voice:
+    inc bx
+%else
     out dx, ax
     add dl, 20h
     out dx, ax
     sub dl, 20h
 .next_voice:
+%endif
     add si, voice_size
     add dl, 2
     cmp dl, 0C0h
@@ -206,6 +266,14 @@ offset_sample:
 
 ; First filter output on voice setup. Replay the stock load and OUT.
 initial_filter:
+%ifdef ATTACK_TRACK
+    push bx
+    xor bh, bh
+    shr bl, 1
+    mov al, cs:[pending_cutoff]
+    mov cs:[voice_cutoff+bx], al
+    pop bx
+%endif
     mov ax, [681Ah]
     call override_filter
     out dx, ax
@@ -231,6 +299,10 @@ current:
     retf
 
 override_filter:
+%ifdef ATTACK_TRACK
+    ; CC74 is always applied upstream of the stock modulation calculations.
+    ret
+%else
     push bx
     push si
     xor bh, bh
@@ -239,6 +311,13 @@ override_filter:
     mov bl, [voice_table+si+voice_channel]
     cmp bl, 15
     ja .done
+%ifdef ENV2_CC
+    ; When depth is enabled, CC74 was already applied before ENV2.
+    test byte cs:[depth_cc+bx], 80h
+    jnz .done
+    test byte cs:[follow_cc+bx], 80h
+    jnz .done
+%endif
     mov bl, [cutoff_cc+bx]
     test bl, 80h
     jz .done
@@ -263,6 +342,7 @@ cc_coefficient:
     and al, 0FEh
     pop di
     ret
+%endif
 
 stock_coefficient:
     or ah, ah
@@ -291,3 +371,193 @@ stock_coefficient:
 %endif
     pop es
     ret
+
+%ifdef ENV2_CC
+; Select the starting cutoff before stock key tracking and envelope math.
+filter_base:
+    push bx
+    xor bx, bx
+    mov bl, [68BCh]
+    cmp bl, 15
+    ja .panel
+%ifndef ATTACK_TRACK
+    test byte cs:[depth_cc+bx], 80h
+    jnz .base
+    test byte cs:[follow_cc+bx], 80h
+    jz .panel
+.base:
+%endif
+    mov al, [cutoff_cc+bx]
+    test al, 80h
+    jz .panel
+%ifdef ATTACK_TRACK
+    call expand_cutoff
+    mov cs:[pending_cutoff], al
+%else
+    and ax, 7fh
+    shl al, 1
+    cmp al, 80h
+    cmc
+    adc al, 0
+%endif
+    pop bx
+    retf
+.panel:
+    pop bx
+    mov al, es:[si+7]
+    xlatb
+%ifdef ATTACK_TRACK
+    mov cs:[pending_cutoff], al
+%endif
+    retf
+
+; Replace only the filter depth load. Keep stock XLAT, velocity scaling
+; and the separate ENV2 pitch path. Round each half to the nearest panel step.
+filter_depth:
+    push bx
+    push cx
+    xor bx, bx
+    mov bl, [68BCh]
+    cmp bl, 15
+    ja .panel
+    mov al, cs:[depth_cc+bx]
+    test al, 80h
+    jz .panel
+    mov cl, 50
+    call bipolar
+    jmp short .lookup
+.panel:
+    mov al, es:[si+0bh]
+.lookup:
+    pop cx
+    pop bx
+    xlatb
+    retf
+
+key_follow:
+    push bx
+    push cx
+    xor bx, bx
+    mov bl, [68BCh]
+    cmp bl, 15
+    ja .panel
+    mov al, cs:[follow_cc+bx]
+    test al, 80h
+    jz .panel
+    mov cl, 24
+    call bipolar
+    jmp short .done
+.panel:
+    mov al, es:[si+8]
+.done:
+    pop cx
+    pop bx
+    mov dh, 2bh
+    retf
+
+bipolar:
+    sub al, 0c0h
+    js .negative
+    mul cl
+    add ax, 31
+    mov cl, 63
+    div cl
+    ret
+.negative:
+    neg al
+    mul cl
+    add ax, 32
+    shr ax, 6
+    neg al
+    ret
+%endif
+
+%ifdef ATTACK_TRACK
+; AH is the inverse attack index after stock velocity and CC102 processing.
+; Subtract round((key-64)*amount/64), clamped to the stock rate table.
+track_attack:
+    push bx
+    push cx
+    mov cl, ah
+    xor ch, ch
+    xor bx, bx
+    mov bl, [68BCh]
+    cmp bl, 15
+    ja .done
+    mov al, [681Eh]
+    sub al, 64
+    imul byte cs:[attack_cc+bx]
+    test ax, ax
+    jns .round
+    dec ax
+.round:
+    add ax, 32
+    sar ax, 6
+    sub cx, ax
+    jns .upper
+    xor cx, cx
+.upper:
+    cmp cx, 99
+    jbe .done
+    mov cx, 99
+.done:
+    mov ah, cl
+    pop cx
+    pop bx
+    mov di, 6030h
+    mov al, ah
+    retf
+
+expand_cutoff:
+    and ax, 7fh
+    shl al, 1
+    cmp al, 80h
+    cmc
+    adc al, 0
+    ret
+
+; Shift both ends of the live ramp like stock 14DCC. Keep its rate and
+; the per-voice key, ENV2 and pressure offsets. BX is the voice number.
+shift_voice:
+    pusha
+    xor cx, cx
+    mov cl, cs:[voice_cutoff+bx]
+    mov cs:[voice_cutoff+bx], al
+    sub ax, cx
+    jz .done
+    mov cx, ax
+    add [si+0aah], ax
+    add [si+0b4h], ax
+    mov ax, [si+0b4h]
+    call stock_coefficient
+    and al, 0feh
+    add dl, 20h
+    out dx, ax
+    sub dl, 20h
+    in ax, dx
+    or al, 1                    ; Targets have their low bit cleared.
+    ; Invert the cutoff lookup with the same eight probes as stock 14DEB.
+    push es
+    push word 0f69h
+    pop es
+    xor bx, bx
+    mov di, 100h
+.search:
+    or bx, di
+    cmp ax, es:[bx+0c870h]
+    jae .keep
+    xor bx, di
+.keep:
+    shr di, 1
+    cmp di, 1
+    ja .search
+    pop es
+    shr bx, 1
+    mov ax, bx
+    add ax, cx
+    call stock_coefficient
+    out dx, ax
+.done:
+    popa
+    ret
+%endif

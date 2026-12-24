@@ -1,3 +1,11 @@
+# [OS 6.1 MIDI controller guide](RELEASE-6.1.md)
+
+To verify 6.1, run the following from the MAME folder with the stock 4.40 BIOS and a disposable copy of the 6.10 disk. Check for `PASS 6.10` in the output. The test injects events into the MIDI receive buffer and checks voice register writes, channel isolation, held-note filter movement and attack tracking.
+
+```powershell
+.\mame.exe s1000 -bios v440 -noreadconfig -video none -sound none -nothrottle -seconds_to_run 32 -scsi:5 harddisk -hard2 test.hds -autoboot_delay 1 -autoboot_script ../akai_s1000_reverse_engineering/scripts/test-v61.lua
+```
+
 # S1000 4.60 MIDI controller patch
 
 | Control | Behavior |
