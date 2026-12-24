@@ -2,6 +2,12 @@
 
 Firmware patch source and build tools for the Akai S1000. Supply your own stock OS 4.40 image to build a patched copy, I won't host Akai OS images here. I developed this on my own S1000, so its well-tested. I am adding small features at a time, with a focus on musical usability rather than throwing the kitchen sink at it, but will no doubt end up there anyway! Made by machine, directed by human.
 
+In the main, the changes are designed to add midi control for more complex expression and realtime filter control over depth and keytracking as you would expect on a full subtractive synth. I've also added portamento, including autoglide and SH-101 style legato where the envelope doesn't retrigger for the next note.
+
+There is a new program "SQUARE TEST" on midi channel 2, with mono legato enabled so you can easily hear it for yourself. I think it sounds very good! 
+
+If you find any issues, or have feature requests, leave them here on github so I get notified.
+
 ## Akai S1000 Enhanced OS 6.2
 
 Play a bass line with short gaps, then overlap just the notes you want to slide. **AUTO** gives each new note its own attack. **SH101** lets a whole phrase share one attack and one filter sweep. All nine MIDI controls from 6.1 are still available.
