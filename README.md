@@ -1,12 +1,14 @@
 # Akai S1000 enhanced
 
-Firmware patch source and build tools for the Akai S1000. Supply your own stock OS 4.40 image to build a patched copy, I won't host Akai OS images here. I developed this on my own S1000, so its well-tested. I am adding small features at a time, with a focus on musical usability rather than throwing the kitchen sink at it, but will no doubt end up there anyway! Made by machine, directed by human.
+This is an updated operating system for the wonderful sounding Akai S1000 sampler. In the main, the changes are designed to add midi control for more complex expression and realtime filter control over depth and keytracking as you would expect on a full subtractive synth. I've also added portamento, including autoglide and SH-101 style legato where the envelope doesn't retrigger for the next note. The original FX output was a simple on/off switch, so i've updated that to be fully adjustable via midi CC so you can send quick parts of a passage to external effects, dub style! There is a new program "SQUARE TEST" on midi channel 2, with mono legato enabled so you can easily hear it for yourself. I think it sounds very good! 
 
-In the main, the changes are designed to add midi control for more complex expression and realtime filter control over depth and keytracking as you would expect on a full subtractive synth. I've also added portamento, including autoglide and SH-101 style legato where the envelope doesn't retrigger for the next note.
+I developed this on my own S1000, so its well-tested. I am adding small features at a time, with a focus on musical usability rather than throwing the kitchen sink at it, but will no doubt end up there anyway, such is the law of the universe
 
-There is a new program "SQUARE TEST" on midi channel 2, with mono legato enabled so you can easily hear it for yourself. I think it sounds very good! 
+Made by machine, directed by human
 
-If you find any issues, or have feature requests, leave them here on github so I get notified.
+If you find any issues, or have feature requests, leave them here on github so I get notified
+
+This repo includes firmware patch source and build tools for the Akai S1000. Supply your own stock OS 4.40 image to build a patched copy as I won't host Akai OS images here.
 
 ## OS 6.3 · Variable effects send and CC91
 
