@@ -1,12 +1,14 @@
 # Akai S1000 enhanced
 
-Firmware patch source and build tools for the Akai S1000. Supply your own stock OS 4.40 image to build a patched copy.
-
-**Tested on a real Akai S1000 with PiSCSI.** OS 4.65’s BIT workflow with sample-rate reduction and OS 4.60’s amplitude envelope controls worked on the hardware. The earlier 4.50 disk build also passed the cutoff and sample-start tests.
+Firmware patch source and build tools for the Akai S1000. Supply your own stock OS 4.40 image to build a patched copy, I won't host Akai OS images here. I developed this on my own S1000, so its well-tested. I am adding small features at a time, with a focus on musical usability rather than throwing the kitchen sink at it, but will no doubt end up there anyway! Made by machine, directed by human.
 
 ## Akai S1000 Enhanced 6.1
 
 Control sample start, the filter and ENV1 from a sequencer or MIDI controller. **CC75, CC76 and CC106 are new since 4.60.** CC74 now moves the base cutoff while keeping the programmed filter envelope and key follow active, even when you move the knob during a held note.
+
+I was taking my SH-101 for inspiration and checking how snappy the S1000s filters are (very, I measured them at different ADSR positions!) and they are already a lovely expoential slope from factory - now you get classic control of the filter - cutoff, envelope depth, keytracking. Try it with just a square bass from the inbuilt samples to hear how lovely it can sound when you have full midi CC available to you.
+
+I also added key tracking for ENV1 attack, previously only decay and release were able to be modulated.
 
 ### MIDI controller map
 
