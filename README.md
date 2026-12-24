@@ -14,7 +14,7 @@ I also added key tracking for ENV1 attack, previously only decay and release wer
 
 All nine controls receive values from 0 to 127 independently on each MIDI channel. CC74 affects held and new notes. The other eight take effect when you play the next note.
 
-| CC | Control | What you hear |
+| CC | Control | Effect on S1000 program |
 | --- | --- | --- |
 | 20 | Sample start | Move from about 1% into the playable region to its last playable frame. Trim, playback boundaries and velocity still affect the start. Even 0 skips a little of the transient. |
 | 74 | Filter cutoff | Sweep from low to high. ENV2 and key follow work around this base, within the filter limits. |
