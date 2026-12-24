@@ -40,7 +40,7 @@ end)
 at(16,function()
  local h=w(0x48e)*16
  print(w(0x1c),b(0x62fc),b(0x6386),w(h+15),w(h+315))
- assert(w(0x1c)==0x61c and w(h+15)==0 and w(h+315)==256)
+ assert((w(0x1c)==0x61c or w(0x1c)==0x61e) and w(h+15)==0 and w(h+315)==256)
  assert(name(h+3)=="TEST PROGRAM" and name(h+303)=="SQUARE TEST ")
  starts={}
  send(0x91,60,100)

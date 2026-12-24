@@ -26,7 +26,7 @@ ratetap = cpu.spaces.io:install_write_tap(0x5080,0x509f,"rate",function(_,data)
     if data ~= 0 and data ~= 12000 and not rate then rate = data end
 end)
 at(function()
-    assert((word(0x1c)==0x60a or (word(0x1c)>=0x614 and word(0x1c)<=0x61b)) and ram:read_u8(0x1e) == 6)
+    assert((word(0x1c)==0x60a or (word(0x1c)>=0x614 and word(0x1c)<=0x61e)) and ram:read_u8(0x1e) == 6)
     send(0xb1,106,0,0xb1,75,127,0xb1,76,127)
     note(52)
 end)

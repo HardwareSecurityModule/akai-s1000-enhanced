@@ -18,6 +18,9 @@ dw glide_wheels
 dw mono_program
 %ifdef SQUARE_TEST
 dw square_test
+%ifdef FX_SEND
+dw fx_note, fx_read, fx_write
+%endif
 %endif
 %endif
 %endif

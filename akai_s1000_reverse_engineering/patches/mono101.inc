@@ -7,7 +7,7 @@ mono_program:
     mov ax, si
     call program_index
     jc .stock
-    cmp byte cs:[program_auto+bx], 0
+    cmp PANEL_MODE, 0
     jns .stock
     mov byte [67feh], 0
     xor ax, ax
@@ -97,7 +97,7 @@ mono_return:
     call program_index
     pop dx
     jc .next
-    cmp byte cs:[program_auto+bx], 0
+    cmp PANEL_MODE, 0
     jns .next
     push bx
     push si

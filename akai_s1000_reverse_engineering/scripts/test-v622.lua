@@ -32,7 +32,7 @@ local function wheel(t,i,val)
  at(t,function() m.ioport.ports[":DIAL"..i].fields[i==1 and "Cursor" or "Data"]:set_value(val) end)
 end
 local mono=false
-at(16.88,function() mono=ram:read_u16(0x1c)==0x614 or ram:read_u16(0x1c)>=0x617 and ram:read_u16(0x1c)<=0x61b end)
+at(16.88,function() mono=ram:read_u16(0x1c)==0x614 or ram:read_u16(0x1c)>=0x617 and ram:read_u16(0x1c)<=0x61e end)
 local function expect(t,mode,time)
  at(t,function()
   assert((mono or ram:read_u16(0x1c)==0x616) and ram:read_u16(0x645c)==0x0c02)

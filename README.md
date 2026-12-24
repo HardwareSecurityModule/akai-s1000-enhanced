@@ -8,6 +8,16 @@ There is a new program "SQUARE TEST" on midi channel 2, with mono legato enabled
 
 If you find any issues, or have feature requests, leave them here on github so I get notified.
 
+## OS 6.3 · Variable effects send and CC91
+
+Open **EDIT PROG → F4 OUT → EFCT OUT** to set each program’s send from **000 to 100**. Connect EFFECT OUT to an external delay or reverb. For a delay throw, raise **CC91** on the last note of a phrase and bring it back to zero. The dry stereo level stays the same.
+
+CC91 controls held and new notes on its MIDI channel, including programs sharing that channel. It overrides the panel until reboot. The mixer offers eight settings including off. Save intermediate settings in separate program copies if you also use older firmware.
+
+Both sounds are ready on **program 01**. Play the sine on channel 1 and the SH101 square bass on channel 2. Build with **`--v63`** for OS **6.30**.
+
+[6.3 setup, CC91 values and compatibility](akai_s1000_reverse_engineering/docs/RELEASE-6.3.md) · [MIDI send test](akai_s1000_reverse_engineering/docs/S1000-CC91.mid)
+
 ## OS 6.28 · Play both sounds on program 1
 
 Leave the S1000 on **program 01** after booting. Set two sequencer tracks to the same MIDI output and choose a different channel for each. No Program Change message is needed.
@@ -103,6 +113,7 @@ Allow space for three additional copies in sample RAM. [BIT setup and verificati
 With Node.js and NASM installed, run one of these commands from the repository root. Use your own raw Akai `.hds` image with the supported stock OS 4.40 disk file in its first volume.
 
 ```powershell
+node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "S1000-6.30.hds" --v63
 node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "S1000-6.20.hds" --v62
 node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "S1000-6.10.hds" --v61
 node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "patched-4.65.hds" --crush-note-on

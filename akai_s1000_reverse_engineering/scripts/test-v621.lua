@@ -40,7 +40,7 @@ tap=ports:install_write_tap(0x4040,0x435f,"pitch",function(port,data)
  end
 end)
 at(15.9,function()
- mono=ram:read_u16(0x1c)==0x614 or ram:read_u16(0x1c)>=0x617 and ram:read_u16(0x1c)<=0x61b
+ mono=ram:read_u16(0x1c)==0x614 or ram:read_u16(0x1c)>=0x617 and ram:read_u16(0x1c)<=0x61e
  updated=mono or ram:read_u16(0x1c)==0x616
 end)
 local function control(k,alt) return {set_value=function(_,v) (updated and alt or k):set_value(v) end,clear_value=function() (updated and alt or k):clear_value() end} end

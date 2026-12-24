@@ -1,3 +1,7 @@
+# [OS 6.3 effects send and CC91](RELEASE-6.3.md)
+
+Run the MAME command below with a fresh disposable copy of 6.30 for each script. Replace the script name with test-v63.lua, test-v628.lua, test-v623.lua, test-v622.lua, test-v621.lua and test-v61.lua in turn. Check for PASS and no FAIL in each run. The FX test sends CC91 to two channels, checks the mixer routing bits and sample starts, and exercises the EFCT OUT editor limits. Confirm audible levels separately on the rack.
+
 # [OS 6.1 MIDI controller guide](RELEASE-6.1.md)
 
 To verify 6.1, run the following from the MAME folder with the stock 4.40 BIOS and a disposable copy of the 6.10 disk. Check for `PASS 6.10` in the output. The test injects events into the MIDI receive buffer and checks voice register writes, channel isolation, held-note filter movement and attack tracking.

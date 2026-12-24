@@ -14,7 +14,17 @@ bridge_return equ bridge+3
     default_time equ 16
 %endif
 
+%ifdef FX_SEND
+%include "fx-send.inc"
+%define PANEL_MODE ah
+%else
+%define PANEL_MODE byte cs:[program_auto+bx]
+%endif
 glide_cc:
+%ifdef FX_SEND
+    cmp dl, 91
+    je fx_cc
+%endif
 %ifdef AUTO_GLIDE
     cmp dl, 68
     je .legato
@@ -130,7 +140,11 @@ initialize_voice:
     jc .done
     mov cl, cs:[program_glide+bx]
 %ifdef AUTO_GLIDE
+%ifdef FX_SEND
+    mov ch, ah
+%else
     mov ch, cs:[program_auto+bx]
+%endif
 %ifdef MONO_101
     test ch, ch
     js .done                 ; first note starts at its own pitch
@@ -263,7 +277,11 @@ remaining times 16 dw 0
 program_size dw 150
 program_glide times 434 db default_time
 %ifdef AUTO_GLIDE
+%ifdef FX_SEND
+program_auto times 109 db 0
+%else
 program_auto times 434 db 0
+%endif
 legato times 16 db 0
 overlap_offset dw 0
 %ifdef MONO_101
@@ -336,7 +354,14 @@ purge_glide:
     je .next
     mov byte cs:[di], default_time
 %ifdef AUTO_GLIDE
+%ifdef FX_SEND
+    mov bx, di
+    sub bx, program_glide
+    xor ah, ah
+    call save_mode
+%else
     mov byte cs:[di+program_auto-program_glide], 0
+%endif
 %endif
 .next:
     add si, 150
@@ -401,6 +426,9 @@ program_index:
     cmp ax, 434
     jae .invalid
     mov bx, ax
+%ifdef FX_SEND
+    call load_mode
+%endif
     clc
     ret
 .invalid:
@@ -458,24 +486,30 @@ glide_wheels:
     test dh, dh
     js .back
 %ifdef MONO_101
-    test byte cs:[program_auto+bx], 80h
+    test PANEL_MODE, 80h
 %else
-    test byte cs:[program_auto+bx], 40h
+    test PANEL_MODE, 40h
 %endif
     jnz glide_show
     jmp glide_edit.toggle
 .back:
     test al, 80h
     jz glide_show
-    cmp byte cs:[program_auto+bx], 0
+    cmp PANEL_MODE, 0
     je glide_edit.switch
 %ifdef MONO_101
     jns .manual
-    mov byte cs:[program_auto+bx], 40h
+    mov PANEL_MODE, 40h
+%ifdef FX_SEND
+    call save_mode
+%endif
     jmp glide_show
 .manual:
 %endif
-    mov byte cs:[program_auto+bx], 0
+    mov PANEL_MODE, 0
+%ifdef FX_SEND
+    call save_mode
+%endif
     jmp glide_show
 .idle:
     pop bp
@@ -552,14 +586,23 @@ glide_edit:
     test al, 80h
     jz .switch
 %ifdef MONO_101
+%ifdef FX_SEND
+    add ah, 40h
+    cmp ah, 80h
+    jne .write
+    mov ah, 0c0h
+.write:
+    call save_mode
+%else
     mov ah, cs:[program_auto+bx]
     shl ah, 1
     or ah, 40h
-    cmp byte cs:[program_auto+bx], 0
+    cmp PANEL_MODE, 0
     jns .save_mode
     xor ah, ah
 .save_mode:
     mov cs:[program_auto+bx], ah
+%endif
     test ah, ah
 %else
     xor byte cs:[program_auto+bx], 40h
@@ -592,11 +635,11 @@ glide_show:
     test al, 80h
     jz .hint
     add si, 16
-    test byte cs:[program_auto+bx], 40h
+    test PANEL_MODE, 40h
     jz .hint
     add si, 16
 %ifdef MONO_101
-    cmp byte cs:[program_auto+bx], 0
+    cmp PANEL_MODE, 0
     jns .hint
     add si, 16
 %endif
@@ -626,10 +669,10 @@ glide_show:
 %else
     mov byte [glide_mode+3], ' '
 %endif
-    test byte cs:[program_auto+bx], 40h
+    test PANEL_MODE, 40h
     jz .manual
 %ifdef MONO_101
-    cmp byte cs:[program_auto+bx], 0
+    cmp PANEL_MODE, 0
     jns .auto
 %ifdef SH101_LABEL
     mov word [glide_mode], 'SH'

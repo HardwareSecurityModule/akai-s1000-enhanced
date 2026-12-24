@@ -55,7 +55,14 @@ square_test:
     ; The first program and its keygroup occupy slots 0 and 1. Seed
     ; slot 2 only during factory creation, never on program selection.
     mov byte cs:[program_glide+2], 80h+default_time
+%ifdef FX_SEND
+    mov bx, 2
+    mov ah, 0c0h
+    call save_mode
+    mov bx, 88f6h+150
+%else
     mov byte cs:[program_auto+2], 0c0h
+%endif
 %endif
     push word 09bf7h-06be0h
     push word stock_cs

@@ -195,18 +195,20 @@ function main([source, destination, ...options]) {
     const mode = options.at(-1)
     const heldCrush = mode === '--crush-prototype'
     const noteCrush = mode === '--crush-note-on'
-    const squareCh2 = mode === '--v628'
+    const fx = mode === '--v63'
+    const squareCh2 = fx || mode === '--v628'
     const glide = squareCh2 || mode === '--v62'
     const release = glide || mode === '--v61'
     if (heldCrush || noteCrush || release) options.pop()
     const [nasm = 'nasm'] = options
     if (!source || !destination || options.length > 1) {
-        throw new Error('Usage: node patch-v450-hds.cjs INPUT.hds OUTPUT.hds [NASM_EXECUTABLE] [--crush-prototype | --crush-note-on | --v61 | --v62 | --v628]')
+        throw new Error('Usage: node patch-v450-hds.cjs INPUT.hds OUTPUT.hds [NASM_EXECUTABLE] [--crush-prototype | --crush-note-on | --v61 | --v62 | --v628 | --v63]')
     }
     const image = readFileSync(source)
     const { entry, blocks, firmware } = findDiskOs(image)
     const assembly = heldCrush ? 'crush-prototype.asm' : noteCrush ? 'crush-note-on.asm' : 'v440-midi.asm'
     const defines = release ? ['-DENV2_CC', '-DATTACK_TRACK'] : []
+    if (fx) defines.push('-DFX_SEND')
     if (squareCh2) defines.push('-DSQUARE_CH2')
     if (glide) defines.push('-DPORTAMENTO', '-DAUTO_GLIDE', '-DGLIDE_WHEELS', '-DMONO_101',
         '-DSH101_LABEL', '-DSQUARE_TEST', '-DSQUARE_LEGATO', '-DSQUARE_SUSTAIN')
@@ -239,6 +241,23 @@ function main([source, destination, ...options]) {
             installPortamento(firmware, payload, segment, true, true, true, true)
             installCrushHook(firmware, 0xa408, 'e820fee9e9f7', payload.readUInt16LE(44), segment)
         }
+        if (fx) {
+            // EFCT OUT uses the three-digit editor with a private 0..100 limit.
+            if (firmware.subarray(0x1cb2,0x1cbc).toString('hex') !== '01013800d710dc10e010')
+                throw new Error('Unexpected effect field')
+            firmware[0x1cb2] = 7
+            Buffer.from('0300ff016400','hex').copy(firmware,0x1cb6)
+            installCrushHook(firmware, 0x13d47, '26f6443801740380cce0', payload.readUInt16LE(46), segment)
+            // Numeric limit retries branch to 8F28 with AL already clamped.
+            // Replace only the preceding three-byte load with a near call.
+            if (firmware.subarray(0x8f25,0x8f2c).toString('hex') !== '268a04f6470302')
+                throw new Error('Unexpected numeric edit loop')
+            installCrushHook(firmware, 0x7799, '000000000000', payload.readUInt16LE(48), segment)
+            firmware[0x779e] = 0xc3
+            firmware[0x8f25] = 0xe8
+            firmware.writeInt16LE(0x7799 - 0x8f28, 0x8f26)
+            installCrushHook(firmware, 0x8fa8, '268804b80000', payload.readUInt16LE(50), segment)
+        }
         payload.copy(firmware, offset)
     } else if (heldCrush || noteCrush) {
         const dispatch = noteCrush ? payload.readUInt16LE(0) : 0
@@ -255,7 +274,7 @@ function main([source, destination, ...options]) {
         installMidiHooks(firmware, payload, cave >> 4)
     }
     if (!release) payload.copy(firmware, cave, 0, mainBytes)
-    const version = squareCh2 ? 0x061c : glide ? 0x0614 : release ? 0x060a : heldCrush ? 0x043d : noteCrush ? 0x0441 : patchedVersion
+    const version = fx ? 0x061e : squareCh2 ? 0x061c : glide ? 0x0614 : release ? 0x060a : heldCrush ? 0x043d : noteCrush ? 0x0441 : patchedVersion
     firmware.writeUInt16LE(version, 0x1c)
     // At boot, 040D copies the major version from 001E to 001D.
     if (release) firmware[0x1e] = version >> 8
