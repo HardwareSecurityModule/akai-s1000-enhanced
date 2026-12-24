@@ -18,7 +18,11 @@ square_test:
     mov si, 88f6h
     mov bx, 88f6h+150
     mov [si+1], bx
+%ifdef SQUARE_CH2
+    mov word [si+15], 0100h         ; zero-based program 0 and channel 1
+%else
     mov byte [si+15], 1
+%endif
     push si
     mov si, 15c9h                   ; factory SQUARE name
     mov di, 88f6h+3

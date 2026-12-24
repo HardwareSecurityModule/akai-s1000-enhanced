@@ -195,17 +195,19 @@ function main([source, destination, ...options]) {
     const mode = options.at(-1)
     const heldCrush = mode === '--crush-prototype'
     const noteCrush = mode === '--crush-note-on'
-    const glide = mode === '--v62'
+    const squareCh2 = mode === '--v628'
+    const glide = squareCh2 || mode === '--v62'
     const release = glide || mode === '--v61'
     if (heldCrush || noteCrush || release) options.pop()
     const [nasm = 'nasm'] = options
     if (!source || !destination || options.length > 1) {
-        throw new Error('Usage: node patch-v450-hds.cjs INPUT.hds OUTPUT.hds [NASM_EXECUTABLE] [--crush-prototype | --crush-note-on | --v61 | --v62]')
+        throw new Error('Usage: node patch-v450-hds.cjs INPUT.hds OUTPUT.hds [NASM_EXECUTABLE] [--crush-prototype | --crush-note-on | --v61 | --v62 | --v628]')
     }
     const image = readFileSync(source)
     const { entry, blocks, firmware } = findDiskOs(image)
     const assembly = heldCrush ? 'crush-prototype.asm' : noteCrush ? 'crush-note-on.asm' : 'v440-midi.asm'
     const defines = release ? ['-DENV2_CC', '-DATTACK_TRACK'] : []
+    if (squareCh2) defines.push('-DSQUARE_CH2')
     if (glide) defines.push('-DPORTAMENTO', '-DAUTO_GLIDE', '-DGLIDE_WHEELS', '-DMONO_101',
         '-DSH101_LABEL', '-DSQUARE_TEST', '-DSQUARE_LEGATO', '-DSQUARE_SUSTAIN')
     const payload = assembleDiskPayload(nasm, assembly, defines)
@@ -253,7 +255,7 @@ function main([source, destination, ...options]) {
         installMidiHooks(firmware, payload, cave >> 4)
     }
     if (!release) payload.copy(firmware, cave, 0, mainBytes)
-    const version = glide ? 0x0614 : release ? 0x060a : heldCrush ? 0x043d : noteCrush ? 0x0441 : patchedVersion
+    const version = squareCh2 ? 0x061c : glide ? 0x0614 : release ? 0x060a : heldCrush ? 0x043d : noteCrush ? 0x0441 : patchedVersion
     firmware.writeUInt16LE(version, 0x1c)
     // At boot, 040D copies the major version from 001E to 001D.
     if (release) firmware[0x1e] = version >> 8

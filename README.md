@@ -8,6 +8,25 @@ There is a new program "SQUARE TEST" on midi channel 2, with mono legato enabled
 
 If you find any issues, or have feature requests, leave them here on github so I get notified.
 
+## OS 6.28 · Play both sounds on program 1
+
+Leave the S1000 on **program 01** after booting. Set two sequencer tracks to the same MIDI output and choose a different channel for each. No Program Change message is needed.
+
+| MIDI channel | Program 01 sound | Playing mode |
+| --- | --- | --- |
+| 1 | TEST PROGRAM · sine | Polyphonic |
+| 2 | SQUARE TEST · square bass | SH101 legato, glide time 010 |
+
+Hold a chord on channel 1 and overlap bass notes on channel 2. The bass slides without restarting its envelopes. Leave a gap for a fresh attack. Both sounds can play together. This routing has been tested on a physical Akai S1000.
+
+Build from this branch with your own supported stock 4.40 disk, Node.js and NASM.
+
+```powershell
+node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "S1000-6.28.hds" --v628
+```
+
+The original **v6.2** release below still uses program 02 for SQUARE TEST. Use `--v62` to build that version.
+
 ## Akai S1000 Enhanced OS 6.2
 
 Play a bass line with short gaps, then overlap just the notes you want to slide. **AUTO** gives each new note its own attack. **SH101** lets a whole phrase share one attack and one filter sweep. All nine MIDI controls from 6.1 are still available.
