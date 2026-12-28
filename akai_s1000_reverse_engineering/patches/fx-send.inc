@@ -63,6 +63,59 @@ fx_write:
 
 ; Store code+1 to distinguish a received CC zero from no override.
 fx_levels times 16 db 0
+%ifdef OUT8
+; Only a dedicated mono 8, stereo 0 layer uses the send. Leave all
+; original program data intact. No voice drives the physical FX jack.
+wet_gain times 32 db 0
+pending_gain db 0
+fx_note:
+    mov byte cs:[pending_gain],0
+    cmp ah,17h
+    jne .done
+    cmp byte [es:si+17h],0
+    jne .done
+    push ax
+    push bx
+    push dx
+    xor bx,bx
+    mov bl,[68bch]
+    and bl,15
+    mov al,cs:[fx_levels+bx]
+    test al,al
+    jnz .level
+    mov al,[es:si+38h]
+    call fx_decode
+    mov dl,127
+    mul dl
+    add ax,50
+    mov dl,100
+    div dl
+    inc al
+.level:
+    mov cs:[pending_gain],al
+    cmp al,1
+    je .mute
+    xor ah,ah
+    sub ax,128
+    add [695eh],ax
+    pop dx
+    pop bx
+    pop ax
+.done:
+    retf
+.mute:
+    pop dx
+    pop bx
+    pop ax
+    mov ah,7
+    retf
+fx_cc:
+%ifdef SLICE_EDIT
+    jmp 3a00h:18c0h
+%else
+    jmp 3a00h:18b0h
+%endif
+%else
 fx_note:
     push bx
     push cx
@@ -126,3 +179,4 @@ fx_cc:
     jb .loop
     popa
     retf
+%endif

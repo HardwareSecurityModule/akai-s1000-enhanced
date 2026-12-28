@@ -15,7 +15,11 @@ mono_program:
     cmp al, 15
     ja .stock
     mov di, ax
+%ifdef SLICE_EDIT
+    cmp byte cs:[held_count+di], 2
+%else
     cmp byte [held_count+di], 2
+%endif
     jb .stock
     mov dh, [68bdh]
     mov si, voice_table
@@ -35,7 +39,11 @@ mono_program:
     mov bx, di
     call held_list
 .find:
+%ifdef SLICE_EDIT
+    cmp ah, cs:[si]
+%else
     cmp ah, [si]
+%endif
     je .held
     inc si
     loop .find
@@ -108,7 +116,11 @@ mono_return:
     add si, cx
 .key:
     dec si
+%ifdef SLICE_EDIT
+    mov al, cs:[si]
+%else
     mov al, [si]
+%endif
     cmp al, [es:bx+13h]
     jb .skip
     cmp al, [es:bx+14h]

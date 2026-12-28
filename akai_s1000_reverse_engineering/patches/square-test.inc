@@ -64,7 +64,17 @@ square_test:
     mov byte cs:[program_auto+2], 0c0h
 %endif
 %endif
+%ifdef OUT8
+    push word 3a00h
+%ifdef SLICE_EDIT
+    push word 18c3h
+%else
+    push word 18b3h
+%endif
+    push word bridge_return
+%else
     push word 09bf7h-06be0h
+%endif
     push word stock_cs
     push word 0a22bh-06be0h
     retf

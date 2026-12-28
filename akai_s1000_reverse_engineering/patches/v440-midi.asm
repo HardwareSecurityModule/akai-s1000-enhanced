@@ -20,6 +20,9 @@ dw mono_program
 dw square_test
 %ifdef FX_SEND
 dw fx_note, fx_read, fx_write
+%ifdef OUT8
+dw fx_levels, wet_gain
+%endif
 %endif
 %endif
 %endif

@@ -1,6 +1,6 @@
 # Akai S1000 enhanced
 
-This is an updated operating system for the wonderful sounding Akai S1000 sampler. In the main, the changes are designed to add midi control for more complex expression and realtime filter control over depth and keytracking as you would expect on a full subtractive synth. I've also added portamento, including autoglide and SH-101 style legato where the envelope doesn't retrigger for the next note. The original FX output was a simple on/off switch, so i've updated that to be fully adjustable via midi CC so you can send quick parts of a passage to external effects, dub style! There is a new program "SQUARE TEST" on midi channel 2, with mono legato enabled so you can easily hear it for yourself. I think it sounds very good! 
+This is an updated operating system for the wonderful sounding Akai S1000 sampler. In the main, the changes are designed to add midi control for more complex expression and realtime filter control over depth and keytracking as you would expect on a full subtractive synth. I've also added portamento, including autoglide and SH-101 style legato where the envelope doesn't retrigger for the next note. You can slice a break across the keyboard without filling up sample RAM, and use MIDI CC91 on output 8 to send quick parts of a passage to external effects, dub style! There is a new program "SQUARE TEST" on midi channel 2, with mono legato enabled so you can easily hear it for yourself. I think it sounds very good!
 
 I developed this on my own S1000, so its well-tested. I am adding small features at a time, with a focus on musical usability rather than throwing the kitchen sink at it, but will no doubt end up there anyway, such is the law of the universe
 
@@ -10,15 +10,29 @@ If you find any issues, or have feature requests, leave them here on github so I
 
 This repo includes firmware patch source and build tools for the Akai S1000. Supply your own stock OS 4.40 image to build a patched copy as I won't host Akai OS images here.
 
-## OS 6.3 · Variable effects send and CC91
+## OS 6.4 · Virtual slicing and Output 8 send
 
-Open **EDIT PROG → F4 OUT → EFCT OUT** to set each program’s send from **000 to 100**. Connect EFFECT OUT to an external delay or reverb. For a delay throw, raise **CC91** on the last note of a phrase and bring it back to zero. The dry stereo level stays the same.
+**[Get the OS 6.4 source](https://github.com/HardwareSecurityModule/akai-s1000-enhanced/releases/tag/v6.4)** · **[Full slicing, send and installation guide](akai_s1000_reverse_engineering/docs/RELEASE-6.4.md)**
 
-CC91 controls held and new notes on its MIDI channel, including programs sharing that channel. It overrides the panel until reboot. The mixer offers eight settings including off. Save intermediate settings in separate program copies if you also use older firmware.
+Build with `--v64`. The sampler displays **6.44**, the hardware-tested build. Bring your own mono break. All slices share the original sample in RAM.
 
-Both sounds are ready on **program 01**. Play the sine on channel 1 and the SH101 square bass on channel 2. Build with **`--v63`** for OS **6.30**.
+1. Assign the sample to a program covering MIDI notes **36–51**. Select it in **EDIT SAMPLE → F5 ED.2 → F2 PARA**.
+2. Set **type of playback** to **NO LOOPING** for key-up with ENV1 release or **PLAY TO SAMPLE END** for one-shots.
+3. Choose **F6 SLCE → F1 AUTO** for up to 16 suggested cuts. Return to SELECT PROG and play from note **36** on your program’s MIDI channel. AUTO keeps your existing program and channel.
+4. In SLCE, **CURSOR** selects a start and **DATA** moves it. **F4 STEP** changes precision. **F5 ZERO** snaps a cut to a nearby zero crossing. **F6 ZSTA / F7 ZEND** change the actual sample trim.
+5. **F2 MRGE** joins the next slice to the selected one. **F3 THRU** plays from each marker towards the sample end. Toggle back to **CUT** for individual hits. **F8 BACK** returns to PARA.
 
-[6.3 setup, CC91 values and compatibility](akai_s1000_reverse_engineering/docs/RELEASE-6.3.md) · [MIDI send test](akai_s1000_reverse_engineering/docs/S1000-CC91.mid)
+For equal divisions, press **F5 CHOP** on PARA to cycle through 8, 16, 4, 2 and OFF. **Only one slice map is active.** AUTO and CHOP replace your edits. Maps are temporary and disappear on reboot. Save a copy of the sample before changing its trim.
+
+### Send a hit to an external delay
+
+Connect **individual output 8** to your effect. Try the built-in sine on **program 01, MIDI channel 1** with **CC91**. For your own sound, keep a dry program and layer a copy on the same number and channel. On the copy, open **EDIT PROG → F4 OUT** and set **mono out = 8**, **ster.lev = 0** and **out8 snd = 100**. The extra layer uses another voice per note.
+
+**CC91** changes the send on held and new notes from 0 to 127. Raise it for the last hit, then bring it back to zero. It overrides the panel send on that channel until reboot. [Routing, compatibility and troubleshooting](akai_s1000_reverse_engineering/docs/RELEASE-6.4.md#send-to-a-delay-with-output-8)
+
+## Earlier OS 6.3 · EFFECT OUT
+
+[OS 6.3 setup and compatibility](akai_s1000_reverse_engineering/docs/RELEASE-6.3.md) applies to the dedicated EFFECT OUT jack on 6.30. Use the Output 8 instructions above for 6.44.
 
 ## OS 6.28 · Play both sounds on program 1
 
@@ -44,6 +58,14 @@ The original **v6.2** release below still uses program 02 for SQUARE TEST. Use `
 Play a bass line with short gaps, then overlap just the notes you want to slide. **AUTO** gives each new note its own attack. **SH101** lets a whole phrase share one attack and one filter sweep. All nine MIDI controls from 6.1 are still available.
 
 Select **02 SQUARE TEST** for a ready-to-play square bass with SH101 legato. Open **EDIT PROG → PTCH → F7 GLID** and try F5 MODE to compare OFF, ON, AUTO and SH101. CC5 controls glide time, CC65 switches glide on and off, and CC68 selects every-note or overlap-only glide.
+
+### Reese bass with instant legato
+
+On your bass program, open **EDIT PROG → PTCH → F7 GLID**. Press **F5 MODE** to select **SH101** and set **Time** to **000**. This gives you monophonic legato with no pitch slide.
+
+Hold the first key and play the next. The pitch changes instantly while **ENV1** and **ENV2** keep running, so the bass line shares one attack and one filter sweep. You can release the first key while holding the second. For a fresh attack, release all keys before playing the next note.
+
+Tested on a physical Akai S1000 with a Reese bass.
 
 [OS 6.2 release notes, playing tips and installation](akai_s1000_reverse_engineering/docs/RELEASE-6.2.md)
 
@@ -115,6 +137,7 @@ Allow space for three additional copies in sample RAM. [BIT setup and verificati
 With Node.js and NASM installed, run one of these commands from the repository root. Use your own raw Akai `.hds` image with the supported stock OS 4.40 disk file in its first volume.
 
 ```powershell
+node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "S1000-6.44.hds" --v64
 node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "S1000-6.30.hds" --v63
 node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "S1000-6.20.hds" --v62
 node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "S1000-6.10.hds" --v61

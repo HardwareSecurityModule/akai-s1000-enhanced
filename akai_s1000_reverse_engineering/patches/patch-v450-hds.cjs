@@ -127,6 +127,58 @@ function installGlideBridge(firmware, bridge, advance, segment) {
     firmware[bridge + 14] = 0xcb
 }
 
+function installChop(firmware, code) {
+    // Both stock monitor vectors already return through the disabled
+    // entry at 180BA. Reuse its unreachable body, not the MIDI ring.
+    const start = 0x18100
+    const footer = Buffer.from('(HOLD only)\x8a\x03\x38SLCT PARA TIME RATE', 'latin1')
+    if (start + code.length > 0x18e20 || firmware[0x180c6] !== 0xcf
+        || firmware.toString('ascii', 0x2e2e, 0x2e43) !== 'PARAMETERS of sample:'
+        || !firmware.subarray(0x2eab, 0x2eab + footer.length).equals(footer)
+        || firmware.readUInt16LE(0x2eea) !== 0x8dc0)
+        throw new Error('Unexpected slice layout, bytes ' + code.length)
+    code.copy(firmware, start)
+    firmware.write('CHOP 08 36-43 sample:', 0x2e2e, 'ascii')
+    firmware.write('(HOLD)\x8a\x03\x38SLCT PARA TIME RATE CHOP', 0x2eab, 'latin1')
+    firmware[0x2ee9] = 5
+    firmware.writeUInt16LE(0x81b8 - 0x6be0, 0x2eea)
+}
+
+function installSlices(fw) {
+    // Extend the disabled diagnostic monitor through 18F2F. Its last
+    // 272 bytes now hold the glide key lists formerly at DS:02E0.
+    fw.fill(0,0x18e20,0x18f30)
+    const base = 0x2e0
+    const rows = [
+        'SLICE   00/00    NOTE 00       ----',
+        'Frame 00000000    Data step 0000',
+        'Start 00000000     End 00000000',
+        'CURSOR selects    DATA moves cut',
+        'Mode CUT   ZSTA/ZEND trim ',
+        'AUTO MRGE THRU STEP ZERO ZSTA ZEND BACK'
+    ]
+    const text = Buffer.concat([...rows.flatMap((s,i) => [
+        Buffer.from([0x8a,i===5?3:0,[0,11,21,32,42,56][i]]),Buffer.from(s)]),
+        Buffer.from([255])])
+    const keys = Buffer.from([0,0,32,33,34,35,36,37,38,39])
+    const actions = Buffer.alloc(24)
+    for (let i=0;i<8;i++) {
+        actions[i*3]=i+1
+        actions.writeUInt16LE(0x81b8-0x6be0,i*3+1)
+    }
+    const key=base+8+text.length
+    const table=key+10
+    const fields=table+24
+    if (fields>=0x3f0 || fw.subarray(base,fields+1).some(Boolean)) throw Error('Slice page overflow')
+    for (const [i,p] of [base+8,table,fields,key].entries()) fw.writeUInt16LE(p,base+i*2)
+    Buffer.concat([text,keys,actions,Buffer.from([0])]).copy(fw,base+8)
+    const footer=Buffer.from('\x8a\x03\x38SLCT PARA TIME RATE CHOP SLCE','latin1')
+    footer.copy(fw,0x2ecc-footer.length)
+    fw[0x2eda]=0x25
+    fw[0x2eec]=6
+    fw.writeUInt16LE(0x81b8-0x6be0,0x2eed)
+}
+
 function installPortamento(firmware, payload, segment, auto, wheels, mono, sh101) {
     const bridge = 0xf9a1
     const action = 0x81b8
@@ -195,19 +247,21 @@ function main([source, destination, ...options]) {
     const mode = options.at(-1)
     const heldCrush = mode === '--crush-prototype'
     const noteCrush = mode === '--crush-note-on'
-    const fx = mode === '--v63'
+    const slices = mode === '--v64' || mode === '--v644'
+    const fx = slices || mode === '--v63'
     const squareCh2 = fx || mode === '--v628'
     const glide = squareCh2 || mode === '--v62'
     const release = glide || mode === '--v61'
     if (heldCrush || noteCrush || release) options.pop()
     const [nasm = 'nasm'] = options
     if (!source || !destination || options.length > 1) {
-        throw new Error('Usage: node patch-v450-hds.cjs INPUT.hds OUTPUT.hds [NASM_EXECUTABLE] [--crush-prototype | --crush-note-on | --v61 | --v62 | --v628 | --v63]')
+        throw new Error('Usage: node patch-v450-hds.cjs INPUT.hds OUTPUT.hds [NASM_EXECUTABLE] [--crush-prototype | --crush-note-on | --v61 | --v62 | --v628 | --v63 | --v64 | --v644]')
     }
     const image = readFileSync(source)
     const { entry, blocks, firmware } = findDiskOs(image)
     const assembly = heldCrush ? 'crush-prototype.asm' : noteCrush ? 'crush-note-on.asm' : 'v440-midi.asm'
     const defines = release ? ['-DENV2_CC', '-DATTACK_TRACK'] : []
+    if (slices) defines.push('-DOUT8', '-DSLICE_EDIT')
     if (fx) defines.push('-DFX_SEND')
     if (squareCh2) defines.push('-DSQUARE_CH2')
     if (glide) defines.push('-DPORTAMENTO', '-DAUTO_GLIDE', '-DGLIDE_WHEELS', '-DMONO_101',
@@ -258,6 +312,23 @@ function main([source, destination, ...options]) {
             firmware.writeInt16LE(0x7799 - 0x8f28, 0x8f26)
             installCrushHook(firmware, 0x8fa8, '268804b80000', payload.readUInt16LE(50), segment)
         }
+        if (slices) {
+            const code = assembleDiskPayload(nasm, 'virtual-chop.asm', [
+                '-DCC_START=' + payload.readUInt16LE(2), '-DPHRASES', '-DSLICE_EDIT',
+                '-DOUT8', '-DLEVELS=' + payload.readUInt16LE(52), '-DGAINS=' + payload.readUInt16LE(54)
+            ])
+            if (firmware.toString('ascii',0x35b9,0x35c1) !== 'efct out') throw new Error('Unexpected OUT page')
+            firmware.write('out8 snd',0x35b9,'ascii')
+            installChop(firmware, code)
+            installSlices(firmware)
+            installCrushHook(firmware, 0x13c3e, '268b4422268b5424', code.readUInt16LE(2), 0x3a00)
+            if (firmware[0x13d10] !== 0x9a || firmware.readUInt16LE(0x13d11) !== payload.readUInt16LE(2)
+                || firmware.readUInt16LE(0x13d13) !== segment) throw new Error('Missing start CC hook')
+            firmware.writeUInt16LE(code.readUInt16LE(4), 0x13d11)
+            firmware.writeUInt16LE(0x3a00, 0x13d13)
+            installCrushHook(firmware, 0x1404e, '2ac003065a69', code.readUInt16LE(6), 0x3a00)
+            installCrushHook(firmware, 0x1435b, 'ba60510ad3', code.readUInt16LE(8), 0x3a00)
+        }
         payload.copy(firmware, offset)
     } else if (heldCrush || noteCrush) {
         const dispatch = noteCrush ? payload.readUInt16LE(0) : 0
@@ -274,7 +345,7 @@ function main([source, destination, ...options]) {
         installMidiHooks(firmware, payload, cave >> 4)
     }
     if (!release) payload.copy(firmware, cave, 0, mainBytes)
-    const version = fx ? 0x061e : squareCh2 ? 0x061c : glide ? 0x0614 : release ? 0x060a : heldCrush ? 0x043d : noteCrush ? 0x0441 : patchedVersion
+    const version = slices ? 0x062c : fx ? 0x061e : squareCh2 ? 0x061c : glide ? 0x0614 : release ? 0x060a : heldCrush ? 0x043d : noteCrush ? 0x0441 : patchedVersion
     firmware.writeUInt16LE(version, 0x1c)
     // At boot, 040D copies the major version from 001E to 001D.
     if (release) firmware[0x1e] = version >> 8

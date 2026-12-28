@@ -5,7 +5,11 @@ bridge equ 08DCCh
 bridge_return equ bridge+3
 
 %ifdef MONO_101
+%ifdef SLICE_EDIT
+    %define KEYS cs
+%else
     %define KEYS ds
+%endif
     key_limit equ 16
     default_time equ 10
 %else
@@ -128,6 +132,10 @@ note_on:
 initialize_voice:
     pusha
     xor bh, bh
+%ifdef OUT8
+    mov al,cs:[pending_gain]
+    mov cs:[wet_gain+bx],al
+%endif
     mov word cs:[offset+bx], 0
 %ifndef AUTO_GLIDE
     mov ax, cs:[note_offset]
@@ -285,7 +293,11 @@ program_auto times 434 db 0
 legato times 16 db 0
 overlap_offset dw 0
 %ifdef MONO_101
+%ifdef SLICE_EDIT
+held equ 1ca0h
+%else
 held equ 02e0h
+%endif
 held_count equ held+16*key_limit
 %include "mono101.inc"
 %else
@@ -378,10 +390,18 @@ glide_screen equ 0C02h
 glide_text equ 0208h
 
 resolve_glide:
+%ifdef SLICE_EDIT
+    cmp word [645ch],0a01h
+    jne .checkglide
+    mov bx,2e0h
+    jmp .lookup
+.checkglide:
+%endif
     cmp word [645Ch], glide_screen
     jne .stock
 .custom:
     mov bx, glide_page
+.lookup:
     cmp ax, 1FBAh
     je .resolved
     add bx, 2
@@ -409,6 +429,20 @@ resolve_glide:
     retf
 
 glide_action:
+%ifdef SLICE_EDIT
+    cmp word [645ch],0a01h
+    je .slice
+    cmp word [645ch],0601h
+    jne .glide
+    cmp dl,6
+    jne .equal
+    xor dl,dl
+.slice:
+    jmp 3a00h:1a00h
+.equal:
+    jmp 3a00h:1a06h
+%endif
+.glide:
     cmp word [645Ch], glide_screen
     je glide_edit
     jmp glide_open
@@ -452,6 +486,12 @@ glide_help db 'No glide        ','Every note      ','Overlapping keys'
 ; The stock wheel IRQs accumulate signed deltas in consecutive bytes.
 ; Only intercept the GLID page. Return to the normal screen redraw path.
 glide_wheels:
+%ifdef SLICE_EDIT
+    cmp word [645ch],0a01h
+    jne .glide
+    jmp 3a00h:1a03h
+.glide:
+%endif
     cmp word [645Ch], glide_screen
     je .edit
     mov dl, [62C4h]
