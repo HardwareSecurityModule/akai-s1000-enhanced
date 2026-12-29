@@ -1,6 +1,6 @@
 # Akai S1000 enhanced
 
-This is an updated operating system for the wonderful sounding Akai S1000 sampler. In the main, the changes are designed to add midi control for more complex expression and realtime filter control over depth and keytracking as you would expect on a full subtractive synth. I've also added portamento, including autoglide and SH-101 style legato where the envelope doesn't retrigger for the next note. You can slice a break across the keyboard without filling up sample RAM, and use MIDI CC91 on output 8 to send quick parts of a passage to external effects, dub style! There is a new program "SQUARE TEST" on midi channel 2, with mono legato enabled so you can easily hear it for yourself. I think it sounds very good!
+This is an updated operating system for the wonderful sounding Akai S1000 sampler. In the main, the changes are designed to add midi control for more complex expression and realtime filter control over depth and keytracking as you would expect on a full subtractive synth. I've also added portamento, including autoglide and SH-101 style legato where the envelope doesn't retrigger for the next note. You can slice a break across the keyboard without filling up sample RAM, and use MIDI CC91 on output 8 to send quick parts of a passage to external effects, dub style!
 
 I developed this on my own S1000, so its well-tested. I am adding small features at a time, with a focus on musical usability rather than throwing the kitchen sink at it, but will no doubt end up there anyway, such is the law of the universe
 
@@ -8,7 +8,22 @@ Made by machine, directed by human
 
 If you find any issues, or have feature requests, leave them here on github so I get notified
 
-This repo includes firmware patch source and build tools for the Akai S1000. Supply your own stock OS 4.40 image to build a patched copy as I won't host Akai OS images here.
+This repo includes firmware patch source and build tools. The 6.68 release also includes a ready-to-boot PiSCSI disk with examples you can play straight away.
+
+## OS 6.68 · Save your slices, stretch a hit and send it to a delay
+
+**[Download the 2 MiB disk (ZIP)](https://github.com/HardwareSecurityModule/akai-s1000-enhanced/releases/download/v6.68/HD5_S1000_OS_6.68_S1K-ENHANCED_2MiB.hds.zip)** · [Release and source](https://github.com/HardwareSecurityModule/akai-s1000-enhanced/releases/tag/v6.68) · [Full instructions](akai_s1000_reverse_engineering/docs/RELEASE-6.68.md)
+
+Tested on my S1000. Unzip the image, mount a copy on PiSCSI and boot without a floppy. You’ll start with **TEST PROGRAM**. To play the demos, load **S1K-ENHANCED → ENTIRE VOLUME → F8 GO** once, then select program **01**.
+
+- **Channel 2 · LEGATO TEST** — Overlap notes for SH101 legato. Set glide time to 000 for instant Reese bass changes. Mode and time now save with the program.
+- **Channel 3 · VIRTUAL CHOP** — Play notes **36–46**. The cuts save with the sample. In **EDIT SAMPLE → ED.2 → PARA → SLCE**, audition a slice with ENT/PLAY. Press F4 to render one hit, a whole set or a mapped program. Try **JNGL** to jump straight into time stretch with a hit or phrase.
+- **Channel 4 · OUT8 FX SEND** — Connect individual output 8 to a delay and sweep **CC91**. For your own program, leave mono out OFF, keep the stereo level up and set **out8 snd** to 100. The send uses an extra voice when available. No duplicate program needed.
+
+**PARA → GAIN** normalises or changes the volume of a mono sample in place. Make a copy first. This release also fixes a controller memory conflict that could cut notes short.
+
+<details>
+<summary>Earlier OS 6.4 instructions (6.44 only)</summary>
 
 ## OS 6.4 · Virtual slicing and Output 8 send
 
@@ -29,6 +44,8 @@ For equal divisions, press **F5 CHOP** on PARA to cycle through 8, 16, 4, 2 and 
 Connect **individual output 8** to your effect. Try the built-in sine on **program 01, MIDI channel 1** with **CC91**. For your own sound, keep a dry program and layer a copy on the same number and channel. On the copy, open **EDIT PROG → F4 OUT** and set **mono out = 8**, **ster.lev = 0** and **out8 snd = 100**. The extra layer uses another voice per note.
 
 **CC91** changes the send on held and new notes from 0 to 127. Raise it for the last hit, then bring it back to zero. It overrides the panel send on that channel until reboot. [Routing, compatibility and troubleshooting](akai_s1000_reverse_engineering/docs/RELEASE-6.4.md#send-to-a-delay-with-output-8)
+
+</details>
 
 ## Earlier OS 6.3 · EFFECT OUT
 
@@ -77,9 +94,9 @@ I was taking my SH-101 for inspiration and checking how snappy the S1000s filter
 
 I also added key tracking for ENV1 attack, previously only decay and release were able to be modulated.
 
-### MIDI controller map
+### MIDI controller map for 6.1 and later
 
-All nine controls receive values from 0 to 127 independently on each MIDI channel. CC74 affects held and new notes. The other eight take effect when you play the next note.
+These nine controls receive values from 0 to 127 independently on each MIDI channel. CC74 affects held and new notes. The other eight take effect when you play the next note. Later releases add **CC5** glide time, **CC65** glide on/off, **CC68** legato and **CC91** output 8 send in 6.68. Virtual slices bypass CC20.
 
 | CC | Control | Effect on S1000 program |
 | --- | --- | --- |
@@ -137,6 +154,7 @@ Allow space for three additional copies in sample RAM. [BIT setup and verificati
 With Node.js and NASM installed, run one of these commands from the repository root. Use your own raw Akai `.hds` image with the supported stock OS 4.40 disk file in its first volume.
 
 ```powershell
+node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "S1000-6.68.hds" --v668
 node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "S1000-6.44.hds" --v64
 node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "S1000-6.30.hds" --v63
 node akai_s1000_reverse_engineering/patches/patch-v450-hds.cjs "stock.hds" "S1000-6.20.hds" --v62

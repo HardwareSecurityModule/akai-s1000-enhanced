@@ -357,6 +357,9 @@ drop_first:
 ; The stock directory rebuild runs with ES pointing at the header bank.
 ; Discard settings for deleted program slots before they can be reused.
 purge_glide:
+%ifdef SAVE_GLIDE
+    call rebuild_glide
+%else
     pusha
     xor si, si
     mov di, program_glide
@@ -380,6 +383,7 @@ purge_glide:
     inc di
     loop .slot
     popa
+%endif
     mov di, 0A8F6h
     mov si, 0
     retf
@@ -429,6 +433,28 @@ resolve_glide:
     retf
 
 glide_action:
+%ifdef GAIN
+    cmp word [645ch],0a01h
+    je .dispatch
+    cmp word [645ch],0601h
+    jne .glide
+.dispatch:
+    push es
+    push word 2f60h
+    pop es
+    cmp word [es:9feh],6547h
+    pop es
+    jne .fallback
+    jmp 2f60h:0
+.fallback:
+    cmp word [645ch],0601h
+    jne .slice
+    cmp dl,7
+    jne .fallback2
+    mov ax,0f9eh
+    retf
+.fallback2:
+%endif
 %ifdef SLICE_EDIT
     cmp word [645ch],0a01h
     je .slice
@@ -441,6 +467,12 @@ glide_action:
     jmp 3a00h:1a00h
 .equal:
     jmp 3a00h:1a06h
+%else
+%ifdef PING_ACTION
+    cmp word [645ch], 0601h
+    jne .glide
+    jmp 03a00h:015c0h
+%endif
 %endif
 .glide:
     cmp word [645Ch], glide_screen
@@ -489,6 +521,17 @@ glide_wheels:
 %ifdef SLICE_EDIT
     cmp word [645ch],0a01h
     jne .glide
+%ifdef GAIN
+%ifdef RENDER_CHOPS
+    cmp byte [02ebh],'S'
+    je .slicewheel
+%else
+    cmp byte [02ebh],'G'
+    jne .slicewheel
+%endif
+    jmp 2f60h:3
+.slicewheel:
+%endif
     jmp 3a00h:1a03h
 .glide:
 %endif
@@ -542,6 +585,9 @@ glide_wheels:
     mov PANEL_MODE, 40h
 %ifdef FX_SEND
     call save_mode
+%ifdef SAVE_GLIDE
+    call persist_glide
+%endif
 %endif
     jmp glide_show
 .manual:
@@ -549,6 +595,9 @@ glide_wheels:
     mov PANEL_MODE, 0
 %ifdef FX_SEND
     call save_mode
+%ifdef SAVE_GLIDE
+    call persist_glide
+%endif
 %endif
     jmp glide_show
 .idle:
@@ -647,12 +696,20 @@ glide_edit:
 %else
     xor byte cs:[program_auto+bx], 40h
 %endif
+%ifdef SAVE_GLIDE
+    jnz .persist
+%else
     jnz glide_show
+%endif
 .switch:
 %endif
     xor al, 80h
 .store:
     mov cs:[program_glide+bx], al
+%ifdef SAVE_GLIDE
+.persist:
+    call persist_glide
+%endif
 glide_show:
 %ifdef GLIDE_WHEELS
     mov di, glide_mode

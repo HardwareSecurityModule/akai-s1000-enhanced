@@ -70,10 +70,45 @@ wet_gain times 32 db 0
 pending_gain db 0
 fx_note:
     mov byte cs:[pending_gain],0
+%ifdef SWITCH8
+    ; 3a64:1c9f aliases pair_stage at 3a00:22df.
+    cmp byte cs:[1c9fh],2
+    jne .check
+    mov ah,17h
+    mov byte cs:[pending_gain],1
+    retf
+.check:
+    cmp byte [es:si+16h],0ffh
+    jne .done
+    cmp byte [es:si+17h],0
+    je .done
+    cmp byte [67feh],0
+    je .done
+    push bx
+    xor bx,bx
+    mov bl,[68bch]
+    and bl,15
+    mov bl,cs:[fx_levels+bx]
+    cmp bl,1
+    pop bx
+    je .done
+    ja .enable
+    cmp byte [es:si+38h],0
+    je .done
+.enable:
+    mov byte cs:[1c9fh],1
+.done:
+    retf
+%else
+%ifdef PAIRED
+    call 2f60h:09b0h
+    jc .done
+%else
     cmp ah,17h
     jne .done
     cmp byte [es:si+17h],0
     jne .done
+%endif
     push ax
     push bx
     push dx
@@ -109,6 +144,7 @@ fx_note:
     pop ax
     mov ah,7
     retf
+%endif
 fx_cc:
 %ifdef SLICE_EDIT
     jmp 3a00h:18c0h

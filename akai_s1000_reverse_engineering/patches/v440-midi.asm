@@ -17,7 +17,11 @@ dw glide_wheels
 %ifdef MONO_101
 dw mono_program
 %ifdef SQUARE_TEST
+%ifdef SAVE_GLIDE
+dw 0 ; factory extensions disabled, preserve the hook table layout
+%else
 dw square_test
+%endif
 %ifdef FX_SEND
 dw fx_note, fx_read, fx_write
 %ifdef OUT8
@@ -38,9 +42,23 @@ follow_cc: times 16 db 0
 %endif
 
 ; Stock OS 4.40 uses DS=0. These bytes are vacant in the stock vector table.
+%ifdef VARIABLE8
+%define CCSEG cs:
+cutoff_cc equ 1306h
+start_cc equ 1316h
+envelope_cc equ 1326h
+%elifdef SWITCH8
+; The vector table is live. In particular 008c can change ENV1 sustain.
+%define CCSEG cs:
+cutoff_cc equ 1300h
+start_cc equ 1310h
+envelope_cc equ 1320h
+%else
+%define CCSEG
 cutoff_cc equ 004Ah
 start_cc equ 005Ah
 envelope_cc equ 006Ah
+%endif
 envelope_parameters equ 03FCh
 envelope1_offset equ 0Ch
 envelope_cc_base equ 102
@@ -112,7 +130,7 @@ receive_cc:
     mov bl, al
     xor bh, bh
     or dh, 80h
-    mov [start_cc+bx], dh
+    mov CCSEG [start_cc+bx], dh
     pop dx
     pop bx
     jmp short .return
@@ -129,7 +147,7 @@ receive_cc:
     mov cl, 127
     div cl
     or al, 80h
-    mov [envelope_cc+bx], al
+    mov CCSEG [envelope_cc+bx], al
     popa
     jmp short .return
 .cutoff:
@@ -138,7 +156,7 @@ receive_cc:
     xor bh, bh
     mov al, dh
     or dh, 80h
-    mov [cutoff_cc+bx], dh
+    mov CCSEG [cutoff_cc+bx], dh
     mov ch, bl
 %ifdef ATTACK_TRACK
     call expand_cutoff
@@ -184,7 +202,7 @@ prepare_envelope:
     mov si, envelope_parameters
     mov cx, 4
 .parameter:
-    mov al, [envelope_cc+bx]
+    mov al, CCSEG [envelope_cc+bx]
     test al, al
     js .override
     mov al, es:[di]
@@ -216,7 +234,7 @@ offset_sample:
     mov bl, [68BCh]
     cmp bl, 15
     ja .done
-    mov bl, [start_cc+bx]
+    mov bl, CCSEG [start_cc+bx]
     test bl, 80h
     jz .done
     mov bp, bx
@@ -339,7 +357,7 @@ override_filter:
     test byte cs:[follow_cc+bx], 80h
     jnz .done
 %endif
-    mov bl, [cutoff_cc+bx]
+    mov bl, CCSEG [cutoff_cc+bx]
     test bl, 80h
     jz .done
     mov al, bl
@@ -408,7 +426,7 @@ filter_base:
     jz .panel
 .base:
 %endif
-    mov al, [cutoff_cc+bx]
+    mov al, CCSEG [cutoff_cc+bx]
     test al, 80h
     jz .panel
 %ifdef ATTACK_TRACK
@@ -586,6 +604,10 @@ shift_voice:
 %ifdef PORTAMENTO
 %include "portamento.inc"
 %ifdef SQUARE_TEST
+%ifdef SAVE_GLIDE
+%include "glide-storage.inc"
+%else
 %include "square-test.inc"
+%endif
 %endif
 %endif

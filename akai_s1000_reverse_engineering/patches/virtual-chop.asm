@@ -1,6 +1,35 @@
 bits 16
 cpu 186
+%ifdef AUDITION
+; Immediately after the disabled diagnostic entry, before the chop code.
+org 1587h
+audition:
+    pushf
+    cmp word [645ch],0a01h
+    jne .normal
+    cmp word [02ebh],'SL'
+    jne .normal
+    call panel_voice
+    jne .normal
+    push bx
+    mov bl,[es:si+83]
+    add bl,36
+    xchg bl,[68bdh]
+    push cs
+    call prepare
+    mov [68bdh],bl
+    pop bx
+    popf
+    retf
+.normal:
+    popf
+    jmp prepare
+    times 39h-($-$$) db 0
+chop_base:
+%else
 org 15c0h
+chop_base:
+%endif
     jmp short action
     dw prepare, start, pitch, guard
 ; One volatile selection by Akai name. Each voice receives independent
@@ -18,16 +47,34 @@ action:
     xor bx,bx
     mov bl,[646ah]
     cmp bl,[62f8h]
+%ifdef PERSIST
+    jae .done
+%else
     jae .off
+%endif
     add bx,[62f6h]
     shl bx,1
     mov si,[bx+0a8f6h]
     cmp byte [es:si],3
+%ifdef PERSIST
+    jne .done
+%else
     jne .off
+%endif
     cmp word [es:si+88h],-1
     jne .stereo
+%ifdef PERSIST
+    call map_recall
+    jnc .available
+    mov word [text+5],'LP'
+    jmp .done
+.available:
+    cmp byte [cs:manual],0
+    jne .eight
+%else
     call matches
     jne .eight
+%endif
     cmp byte [cs:count],8
     je .sixteen
     cmp byte [cs:count],16
@@ -37,6 +84,7 @@ action:
     cmp byte [cs:count],2
     je .off
 .eight:
+%ifndef PERSIST
     xor bx,bx
 .copy:
     mov ax,[es:si+bx+3]
@@ -44,6 +92,7 @@ action:
     add bx,2
     cmp bx,12
     jb .copy
+%endif
     mov al,8
     mov dx,'08'
     mov cx,'43'
@@ -109,6 +158,16 @@ action:
     pop ax
 .set:
     mov [cs:count],al
+%ifdef PERSIST
+    mov byte [cs:manual],0
+    mov byte [cs:thru],0
+    cmp dx,'ST'
+    je .label
+    cmp dx,'SZ'
+    je .label
+    call 2f60h:783h
+.label:
+%endif
     mov [text+5],dx
     mov [text+11],cx
     mov word [text+8],'36'
@@ -140,6 +199,14 @@ prepare:
     pushf
     pusha
     mov byte [cs:slicing],0
+%ifdef PERSIST
+    cmp word [es:si+62],'SC'
+    jne .normal
+    call saved_voice
+    jc .normal
+    test byte [es:si+67],1
+    jnz .activate
+%else
     mov al,[68bdh]
     sub al,36
     cmp al,[cs:count]
@@ -155,6 +222,7 @@ prepare:
     jc .normal
     jmp .activate
 .equal:
+%endif
 %endif
     mov ax,[es:si+34]
     mov dx,[es:si+36]
@@ -176,6 +244,16 @@ prepare:
     mov bp,ax
     mov di,dx
     mov cl,1
+%ifdef PERSIST
+    mov bl,[es:si+66]
+    cmp bl,2
+    je .shift
+    inc cl
+    cmp bl,4
+    je .shift
+    inc cl
+    cmp bl,8
+%else
     cmp byte [cs:count],2
     je .shift
     inc cl
@@ -183,6 +261,7 @@ prepare:
     je .shift
     inc cl
     cmp byte [cs:count],8
+%endif
     je .shift
     inc cl
 .shift:
@@ -229,6 +308,9 @@ prepare:
 %endif
     mov byte [cs:slicing],1
 .normal:
+%ifdef SLICE_TRACE
+    call trace_voice
+%endif
     popa
     cmp byte [cs:slicing],0
     je .stock
@@ -255,6 +337,9 @@ divide:
 start:
     cmp byte [cs:slicing],0
     je .cc
+%ifdef SLICE_TRACE
+    call trace_start
+%endif
     mov ax,[cs:first]
     mov dx,[cs:first+2]
     retf
@@ -316,15 +401,91 @@ guard:
     retf
 %ifdef OUT8
 %ifdef SLICE_EDIT
-    times 300h-($-$$) db 0
+%ifdef AUDITION
+panel_voice:
+    cmp word [68b2h],0fe4ch
+    ret
+%endif
+    times 300h-($-chop_base) db 0
 %else
     times 2f0h-($-$$) db 0
 %endif
     jmp near send8
     jmp near sine8
 %include "send8.inc"
+%ifdef PERSIST
+map_recall:
+    call extension_ok
+    jnc .ready
+    mov byte [cs:count],0
+    mov byte [cs:manual],0
+    ret
+.ready:
+    call 2f60h:780h
+    ret
+extension_ok:
+    push es
+    push word 2f60h
+    pop es
+    cmp word [es:9feh],6547h
+    pop es
+    je .ready
+    stc
+    ret
+.ready:
+    clc
+    ret
+; Interior start offsets (three 24-bit frame positions per inactive loop).
+locations db 30,74,77,80,86,89,92,98,101,104,110,113,116,122,125,128
+point:
+    xor bx,bx
+    mov bl,cl
+    mov bl,[cs:locations+bx]
+    mov ax,[es:si+bx]
+    mov dl,[es:si+bx+2]
+    xor dh,dh
+    ret
+%endif
 %ifdef SLICE_EDIT
-    times (1a00h-15c0h)-($-$$) db 0
+%ifdef AUDITION
+; An editor preview always ends at the next cut, including THRU maps.
+play_thru:
+    test byte [es:si+67],2
+    jz .done
+    call panel_voice
+.done:
+    ret
+%endif
+    times (1a00h-15c0h)-($-chop_base) db 0
 %include "slice-edit.inc"
+%ifdef PAIRED
+%include "paired-send.inc"
+%endif
+%ifdef SEND_TRACE
+; Diagnostic only. Replace the eight-character OUT send label with
+; channel, CC91 value and whether a held send voice was routed.
+trace_send:
+    pusha
+    inc al
+    aam
+    xchg al,ah
+    add ax,3030h
+    mov [35b9h],ax
+    mov byte [35bbh],'/'
+    mov al,dh
+    xor ah,ah
+    mov bl,100
+    div bl
+    add al,'0'
+    mov [35bch],al
+    mov al,ah
+    aam
+    xchg al,ah
+    add ax,3030h
+    mov [35bdh],ax
+    mov word [35bfh],' -'
+    popa
+    ret
+%endif
 %endif
 %endif

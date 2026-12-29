@@ -118,6 +118,64 @@ end_limit:
     adc dx,0
     ret
 
+%ifdef PERSIST
+; Resolve directly from this voice's header. Never replace a different
+; sample's editor state while a MIDI note is being prepared.
+saved_voice:
+    cmp word [es:si+136],-1
+    jne .bad
+    mov cl,[68bdh]
+    sub cl,36
+    cmp cl,[es:si+66]
+    jae .bad
+    call extension_ok
+    jc .bad
+    call 2f60h:786h
+    jc .bad
+    test byte [es:si+67],1
+    jz .ok
+    call point
+    mov [cs:first],ax
+    mov [cs:first+2],dx
+    sub ax,[es:si+30]
+    sbb dx,[es:si+32]
+    jc .bad
+    inc cl
+    call end_limit
+    sub ax,1
+    sbb dx,0
+    jc .bad
+    cmp cl,[es:si+66]
+    jae .finish
+%ifdef AUDITION
+    call play_thru
+%else
+    test byte [es:si+67],2
+%endif
+    jnz .finish
+    call point
+    sub ax,1
+    sbb dx,0
+    jc .bad
+.finish:
+    mov [cs:last],ax
+    mov [cs:last+2],dx
+    sub ax,[cs:first]
+    sbb dx,[cs:first+2]
+    jc .bad
+    call end_limit
+    sub ax,1
+    sbb dx,0
+    sub ax,[cs:last]
+    sbb dx,[cs:last+2]
+    jc .bad
+.ok:
+    clc
+    ret
+.bad:
+    stc
+    ret
+%else
 marker_voice:
     call check_map
     jc .done
@@ -146,6 +204,7 @@ marker_voice:
 .done:
     ret
 
+%endif
 wheels:
     push bp
     mov bp,sp
@@ -608,6 +667,9 @@ crossing:
 buttons:
     push es
     pusha
+%ifdef SLICE_TRACE
+    call trace_show
+%endif
     mov [cs:cmd],dl
     mov word [status],'  '
     mov word [status+2],'  '
@@ -630,6 +692,18 @@ buttons:
     cmp word [es:si+136],-1
     jne stereo
     mov bp,dx
+%ifdef PERSIST
+    call map_recall
+    jnc .usable
+    cmp dl,6
+    je .usable
+    cmp dl,7
+    je .usable
+    mov word [status],'LO'
+    mov word [status+2],'OP'
+    jmp blank
+.usable:
+%endif
     call end_limit
     mov [cs:tail],ax
     mov [cs:tail+2],dx
@@ -703,6 +777,14 @@ need_auto:
     mov word [status],'AU'
     mov word [status+2],'TO'
 display:
+%ifdef PERSIST
+    cmp byte [cs:count],0
+    je .nostore
+    cmp byte [cs:cmd],0
+    je .nostore
+    call 2f60h:783h
+.nostore:
+%endif
     mov ax,[es:si+30]
     mov dx,[es:si+32]
     mov di,row2+13
@@ -761,3 +843,6 @@ redraw:
     pop es
     mov ax,0f9eh
     retf
+%ifdef SLICE_TRACE
+%include "slice-trace.inc"
+%endif
