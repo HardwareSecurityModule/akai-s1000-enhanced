@@ -1,20 +1,42 @@
 # Akai S1000 enhanced
 
-This is an updated operating system for the wonderful sounding Akai S1000 sampler. In the main, the changes are designed to add midi control for more complex expression and realtime filter control over depth and keytracking as you would expect on a full subtractive synth. I've also added portamento, including autoglide and SH-101 style legato where the envelope doesn't retrigger for the next note. You can slice a break across the keyboard without filling up sample RAM, and use MIDI CC91 on output 8 to send quick parts of a passage to external effects, dub style!
+This is an updated operating system for the wonderful sounding Akai S1000 sampler. Made by machine, directed by human. The changes are designed to make it simpler to use and add midi control for more complex realtime expression, with control approaching a full synth. In the release, I've included a small SCSI image containing the OS and a few example programs, so you can easily check out the new features. Mount the image, go into the disk menu and load the new OS, once the OS is loaded, go back to disk and load the entire volume and you will have four programs to use. Key features are:
 
-I developed this on my own S1000, so its well-tested. I am adding small features at a time, with a focus on musical usability rather than throwing the kitchen sink at it, but will no doubt end up there anyway, such is the law of the universe
+# Filter and envelopes midi CC 
+Realtime filter frequency control including filter envelope depth and key tracking. Also, the amplitude ADSR is now controllable via midi. See table below for CC numbers
 
-Made by machine, directed by human
+# Portamento and mono legato
+The Program PTCH menu now includes a glide editor. It includes adjustable time portamento, including autoglide and SH-101 style legato where the envelope doesn't retrigger for the next note. Lovely for doing a Reese bass where you want that sinister note movement 
 
-If you find any issues, or have feature requests, leave them here on github so I get notified
+# Adjust sample volume / normalise in-place
+It always annoyed me when I had to retake a sample because the volume wasn't right. I've made that simpler with edit sample->edit 2 then GAIN. Wait a few moments for the GAIN editor to appear. It will attempt to normalise the volume, or you can change it up and down. It overwrites the existing sample when doing this.
 
-This repo includes firmware patch source and build tools. The 6.68 release also includes a ready-to-boot PiSCSI disk with examples you can play straight away.
+# Virtual chopping, auto chopping and JNGL
+In Edit Sample->Edit2, to make sampling and chopping breaks easier, you can virtually slice a break across the keyboard from that one in-RAM sample. Press CHOP, then SLCE to enter the edit screen. Hit AUTO and it will chunk your beat into either notes, or passages by selecting THRU. These play from that single sample, mapped to the bottom octave - no need to mess about with keygroups!
 
+If you like, you can also then chop that into real samples using ReNDeR - use the cursor to select a single chop to turn into a single sample, do all of them, or indeed use PROG to render out each sample and make it into a program that you can use right away. If like me you enjoy putting a passage through timestretch, then select that single slice and press the JNGL button - it will turn that slice into a sample, then open up the timestretch editor with some jungle defaults (you can change them as normal), with a renamed target sample, so all you have to do is hit GO - shabba!
+
+# Realtime effects send
+Throwing dub-style reverb and delay is now simpler. I wanted to do this using the FX output, but mine is noisy, so it uses Output 8 - on any program, you can now use use MIDI CC to send quick parts of a passage or sequence to external effects via OUT8 to your mixer/effects rack, with variable volume control
+
+# Reliability
+I developed this on my own S1000, so its well-tested and my daily driver OS in my home studio. The S1000 has excellent midi timing and it remains here, though using lots of midi tracks and lots of midi CC at once may overwhelm it - I don't tend to use my sampler like that. It has been soak tested in MAME under heavy load and seems to perform well.
+
+As the Akai loads its OS either from internal ROM or from disk, you can always back out this enhancement.
+
+# Development and testing
+I've been spending time on this using Astra 6.3, adding small features at a time and back-testing changes, with a focus on musical usability rather than throwing the kitchen sink at it, but will no doubt end up there anyway, such is the law of the universe. If you find any issues, or have feature requests, leave them here on github so I get notified.
+
+I have PiSCSI attached to my S1000, with codex then able to control SCSI from my development workstation, making testing simpler as it can load up a new image for me to test, but it still takes extensive hardware testing to make sure it properly works and doesn't change the original code.
+
+This repo includes firmware patch source and build tools so you can build your own OS images. The 6.68 release also includes a ready-to-boot PiSCSI disk with examples you can play straight away.
+
+Release history
 ## OS 6.68 · Save your slices, stretch a hit and send it to a delay
 
 **[Download the 2 MiB disk (ZIP)](https://github.com/HardwareSecurityModule/akai-s1000-enhanced/releases/download/v6.68/HD5_S1000_OS_6.68_S1K-ENHANCED_2MiB.hds.zip)** · [Release and source](https://github.com/HardwareSecurityModule/akai-s1000-enhanced/releases/tag/v6.68) · [Full instructions](akai_s1000_reverse_engineering/docs/RELEASE-6.68.md)
 
-Tested on my S1000. Unzip the image, mount a copy on PiSCSI and boot without a floppy. You’ll start with **TEST PROGRAM**. To play the demos, load **S1K-ENHANCED → ENTIRE VOLUME → F8 GO** once, then select program **01**.
+Tested on my S1000. Unzip the image, mount a copy on PiSCSI and boot without a floppy. It will load the new OS and you’ll start with **TEST PROGRAM**. To play the demos, load **S1K-ENHANCED → ENTIRE VOLUME → F8 GO** once, then select program **01**.
 
 - **Channel 2 · LEGATO TEST** — Overlap notes for SH101 legato. Set glide time to 000 for instant Reese bass changes. Mode and time now save with the program.
 - **Channel 3 · VIRTUAL CHOP** — Play notes **36–46**. The cuts save with the sample. In **EDIT SAMPLE → ED.2 → PARA → SLCE**, audition a slice with ENT/PLAY. Press F4 to render one hit, a whole set or a mapped program. Try **JNGL** to jump straight into time stretch with a hit or phrase.
@@ -26,7 +48,7 @@ Tested on my S1000. Unzip the image, mount a copy on PiSCSI and boot without a f
 
 These are all **13 performance controls added by S1000 Enhanced**. Send values from **0 to 127** on the program’s MIDI channel. Programs layered on the same channel receive the same controls.
 
-| CC | Control | MIDI values and effect | When you hear it |
+| CC | Control | MIDI values and effect | When change takes effect |
 | ---: | --- | --- | --- |
 | 5 | Glide time | 0 is shortest, 127 is longest. Use CC65 to enable glide. | Next pitch change |
 | 20 | Sample start | 0 starts about 1% into the playable region. 127 starts at the last playable frame. Virtual slices use their own markers and ignore CC20. | Next note |
