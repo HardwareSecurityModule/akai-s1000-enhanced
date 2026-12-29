@@ -1,6 +1,6 @@
 # Akai S1000 enhanced
 
-This is an updated operating system for the wonderful sounding Akai S1000 sampler. Made by machine, directed by human. The changes are designed to make it simpler to use and add midi control for more complex realtime expression, with control approaching a full synth. In the release, I've included a small SCSI image containing the OS and a few example programs, so you can easily check out the new features. Mount the image, go into the disk menu and load the new OS, once the OS is loaded, go back to disk and load the entire volume and you will have four programs to use. Key features are:
+This is an updated operating system for the wonderful sounding Akai S1000 sampler. Made by machine, directed by human. The base image is factory OS 4.4. The changes are designed to make it simpler to use and add midi control for more complex realtime expression, with control approaching a full synth. In the release, I've included a small SCSI image containing the OS and a few example programs, so you can easily check out the new features. Mount the image, go into the disk menu and load the new OS, once the OS is loaded, go back to disk and load the entire volume and you will have four programs to use. Key features are:
 
 # Filter and envelopes midi CC 
 Realtime filter frequency control including filter envelope depth and key tracking. Also, the amplitude ADSR is now controllable via midi. See table below for CC numbers
