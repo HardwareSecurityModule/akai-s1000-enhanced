@@ -22,6 +22,32 @@ Tested on my S1000. Unzip the image, mount a copy on PiSCSI and boot without a f
 
 **PARA → GAIN** normalises or changes the volume of a mono sample in place. Make a copy first. This release also fixes a controller memory conflict that could cut notes short.
 
+## MIDI controller table for OS 6.68
+
+These are all **13 performance controls added by S1000 Enhanced**. Send values from **0 to 127** on the program’s MIDI channel. Programs layered on the same channel receive the same controls.
+
+| CC | Control | MIDI values and effect | When you hear it |
+| ---: | --- | --- | --- |
+| 5 | Glide time | 0 is shortest, 127 is longest. Use CC65 to enable glide. | Next pitch change |
+| 20 | Sample start | 0 starts about 1% into the playable region. 127 starts at the last playable frame. Virtual slices use their own markers and ignore CC20. | Next note |
+| 65 | Glide switch | 0–63 off, 64–127 on. In SH101 mode, switching glide off keeps mono legato with instant pitch changes. | Next pitch change |
+| 68 | Glide trigger | With glide enabled, 0–63 glides on every note, 64–127 only on overlapping notes. Select SH101 separately on the panel. | Next note |
+| 74 | Filter cutoff | 0 low to 127 high. ENV2 and key follow still work around this cutoff. | Held and new notes |
+| 75 | ENV2 → filter amount | 0 = −50, 64 = 0, 127 = +50. Negative values invert the sweep. ENV2 pitch depth stays independent. | Next note |
+| 76 | Filter key follow | 0 = −24, 64 = 0, 127 = +24. Positive values make higher notes brighter. | Next note |
+| 91 | Individual output 8 send | 0 mutes the send, 127 gives full send. The main stereo level stays unchanged. See the setup below. | Held and new notes |
+| 102 | ENV1 attack | 0–127 maps to attack 0–99, shortest to longest. | Next note |
+| 103 | ENV1 decay | 0–127 maps to decay 0–99, shortest to longest. | Next note |
+| 104 | ENV1 sustain | 0–127 maps to sustain level 0–99, silent to full. | Next note |
+| 105 | ENV1 release | 0–127 maps to release 0–99, shortest to longest. Send before note-on. | At key-up on the next note |
+| 106 | ENV1 attack key follow | 0 makes higher notes attack faster, 64 disables tracking, 127 makes higher notes attack more slowly. MIDI note 64 stays unchanged. | Next note |
+
+**Output 8 setup.** In **EDIT PROG → F4 OUT**, set **mono out OFF**, keep **ster.lev** up and set **out8 snd** to **100**. Connect individual output 8 to your effect. The send uses an extra voice when available. For silence between delay throws, send CC91 at 0. Setting the panel send to 000 disables the extra voice for new notes.
+
+**Panel settings and MIDI.** A received CC overrides its setting on that channel without changing the saved program. CC75 and CC76 at 64 actively set zero depth. Leave them unsent to hear the panel values. To clear overrides, save your work, reboot and stop your sequencer from automatically resending them.
+
+**Held notes.** CC120 (All Sound Off) and CC123 (All Notes Off) also clear the glide key history on that channel.
+
 <details>
 <summary>Earlier OS 6.4 instructions (6.44 only)</summary>
 
@@ -93,22 +119,6 @@ Control sample start, the filter and ENV1 from a sequencer or MIDI controller. *
 I was taking my SH-101 for inspiration and checking how snappy the S1000s filters are (very, I measured them at different ADSR positions!) and they are already a lovely expoential slope from factory - now you get classic control of the filter - cutoff, envelope depth, keytracking. Try it with just a square bass from the inbuilt samples to hear how lovely it can sound when you have full midi CC available to you.
 
 I also added key tracking for ENV1 attack, previously only decay and release were able to be modulated.
-
-### MIDI controller map for 6.1 and later
-
-These nine controls receive values from 0 to 127 independently on each MIDI channel. CC74 affects held and new notes. The other eight take effect when you play the next note. Later releases add **CC5** glide time, **CC65** glide on/off, **CC68** legato and **CC91** output 8 send in 6.68. Virtual slices bypass CC20.
-
-| CC | Control | Effect on S1000 program |
-| --- | --- | --- |
-| 20 | Sample start | Move from about 1% into the playable region to its last playable frame. Trim, playback boundaries and velocity still affect the start. Even 0 skips a little of the transient. |
-| 74 | Filter cutoff | Sweep from low to high. ENV2 and key follow work around this base, within the filter limits. |
-| 75 | ENV2 → filter amount | 0 gives −50, 64 gives zero and 127 gives +50. Negative values invert the sweep. ENV2 pitch amount stays independent. |
-| 76 | Filter key follow | 0 gives −24, 64 gives zero and 127 gives +24. Positive values make higher notes brighter. |
-| 102 | ENV1 attack | Set the base rise time from 0 to 99. |
-| 103 | ENV1 decay | Set the time control for the fall toward sustain from 0 to 99. |
-| 104 | ENV1 sustain | Set the held level from 0 to 99. |
-| 105 | ENV1 release | Set the release time control from 0 to 99. Send it before note-on, even though you hear it at key-off. |
-| 106 | ENV1 attack key follow | 0 makes higher notes attack faster, 64 disables tracking and 127 makes higher notes attack more slowly. |
 
 ### What happens to the front panel?
 
