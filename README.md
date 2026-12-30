@@ -32,6 +32,15 @@ I have PiSCSI attached to my S1000, with codex then able to control SCSI from my
 This repo includes firmware patch source and build tools so you can build your own OS images. The 6.68 release also includes a ready-to-boot PiSCSI disk with examples you can play straight away.
 
 Release history
+## OS 6.70 · ENV2 MIDI controls and a sample start fix
+
+**[Download the 2 MiB disk (ZIP)](https://github.com/HardwareSecurityModule/akai-s1000-enhanced/releases/download/v6.70/HD5_S1000_OS_6.70_S1K-ENHANCED_2MiB.hds.zip)** · [Release and source](https://github.com/HardwareSecurityModule/akai-s1000-enhanced/releases/tag/v6.70)
+
+Tested on a real S1000. Unzip the disk and boot a copy on PiSCSI without a floppy. The three demo programs from 6.68 are included.
+
+- **ENV2** now responds to CC107–110 for attack, decay, sustain and release. These shape both filter and pitch modulation. Try CC75 below 64 for an inverted filter sweep.
+- **CC20 sample start** now works on physical chops in NO LOOPS and ONE SHOT, including chops you’ve already rendered. Send CC20 and play the note again. Virtual slices still follow their markers.
+
 ## OS 6.68 · Save your slices, stretch a hit and send it to a delay
 
 **[Download the 2 MiB disk (ZIP)](https://github.com/HardwareSecurityModule/akai-s1000-enhanced/releases/download/v6.68/HD5_S1000_OS_6.68_S1K-ENHANCED_2MiB.hds.zip)** · [Release and source](https://github.com/HardwareSecurityModule/akai-s1000-enhanced/releases/tag/v6.68) · [Full instructions](akai_s1000_reverse_engineering/docs/RELEASE-6.68.md)
@@ -44,14 +53,14 @@ Tested on my S1000. Unzip the image, mount a copy on PiSCSI and boot without a f
 
 **PARA → GAIN** normalises or changes the volume of a mono sample in place. Make a copy first. This release also fixes a controller memory conflict that could cut notes short.
 
-## MIDI controller table for OS 6.68
+## MIDI controller table for OS 6.70
 
-These are all **13 performance controls added by S1000 Enhanced**. Send values from **0 to 127** on the program’s MIDI channel. Programs layered on the same channel receive the same controls.
+These are all **17 performance controls added by S1000 Enhanced**. Send values from **0 to 127** on the program’s MIDI channel. Programs layered on the same channel receive the same controls.
 
 | CC | Control | MIDI values and effect | When change takes effect |
 | ---: | --- | --- | --- |
 | 5 | Glide time | 0 is shortest, 127 is longest. Use CC65 to enable glide. | Next pitch change |
-| 20 | Sample start | 0 starts about 1% into the playable region. 127 starts at the last playable frame. Virtual slices use their own markers and ignore CC20. | Next note |
+| 20 | Sample start | 0 starts about 1% into the playable region. 127 starts at the last playable frame. Works on rendered chops in NO LOOPS and ONE SHOT. Virtual slices use their own markers and ignore CC20. | Next note |
 | 65 | Glide switch | 0–63 off, 64–127 on. In SH101 mode, switching glide off keeps mono legato with instant pitch changes. | Next pitch change |
 | 68 | Glide trigger | With glide enabled, 0–63 glides on every note, 64–127 only on overlapping notes. Select SH101 separately on the panel. | Next note |
 | 74 | Filter cutoff | 0 low to 127 high. ENV2 and key follow still work around this cutoff. | Held and new notes |
@@ -63,6 +72,10 @@ These are all **13 performance controls added by S1000 Enhanced**. Send values f
 | 104 | ENV1 sustain | 0–127 maps to sustain level 0–99, silent to full. | Next note |
 | 105 | ENV1 release | 0–127 maps to release 0–99, shortest to longest. Send before note-on. | At key-up on the next note |
 | 106 | ENV1 attack key follow | 0 makes higher notes attack faster, 64 disables tracking, 127 makes higher notes attack more slowly. MIDI note 64 stays unchanged. | Next note |
+| 107 | ENV2 attack | 0–127 maps to attack 0–99, shortest to longest. | Next note |
+| 108 | ENV2 decay | 0–127 maps to decay 0–99, shortest to longest. | Next note |
+| 109 | ENV2 sustain | 0–127 maps to sustain level 0–99, minimum to maximum. | Next note |
+| 110 | ENV2 release | 0–127 maps to release 0–99, shortest to longest. Send before note-on. | At key-up on the next note |
 
 **Output 8 setup.** In **EDIT PROG → F4 OUT**, set **mono out OFF**, keep **ster.lev** up and set **out8 snd** to **100**. Connect individual output 8 to your effect. The send uses an extra voice when available. For silence between delay throws, send CC91 at 0. Setting the panel send to 000 disables the extra voice for new notes.
 

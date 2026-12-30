@@ -404,8 +404,6 @@ function installPortamento(firmware, payload, segment, auto, wheels, mono, sh101
 
 function main([source, destination, ...options]) {
     const mode = options.at(-1)
-    const supported = ['--crush-prototype', '--crush-note-on', '--v61', '--v62', '--v628', '--v63', '--v64', '--v644', '--v668']
-    if (mode?.startsWith('--') && !supported.includes(mode)) throw new Error('Unsupported build option ' + mode)
     const heldCrush = mode === '--crush-prototype'
     const presetBank = mode === '--preset-bank'
     const v451 = mode === '--v451'
@@ -414,7 +412,9 @@ function main([source, destination, ...options]) {
     const trace = mode === '--v643'
     const sendTrace = mode === '--v654'
     const switch8 = mode === '--v667'
-    const variable8 = mode === '--v668'
+    const trimStart = mode === '--v670'
+    const env2Adsr = trimStart || mode === '--v669'
+    const variable8 = env2Adsr || mode === '--v668'
     const saveGlide = variable8 || switch8 || mode === '--v666'
     const jungleEnd = saveGlide || mode === '--v665'
     const jungle = jungleEnd || mode === '--v664'
@@ -454,7 +454,7 @@ function main([source, destination, ...options]) {
     if (heldCrush || noteCrush || v451 || env2) options.pop()
     const [nasm = 'nasm'] = options
     if (!source || !destination || options.length > 1) {
-        throw new Error('Usage: node patch-v450-hds.cjs INPUT.hds OUTPUT.hds [NASM_EXECUTABLE] [--crush-prototype | --crush-note-on | --v61 | --v62 | --v628 | --v63 | --v64 | --v644 | --v668]')
+        throw new Error('Usage: node patch-v450-hds.cjs INPUT.hds OUTPUT.hds [NASM_EXECUTABLE] [--crush-prototype | --crush-note-on | --preset-bank | --v451 | --env2-cc | --attack-track | --v61 | --v62 | --v620-prototype | --v621 | --v622 | --v623 | --v624 | --v625 | --v626 | --v627 | --v628 | --v629 | --v63 | --v631 | --v632 | --v633 | --v634 | --v635 | --v636 | --v640 | --v641 | --v642 | --v643 | --v64 | --v644 | --v650 | --v651 | --v652 | --v653 | --v654 | --v655 | --v656 | --v660 | --v661 | --v662 | --v663 | --v664 | --v665 | --v666 | --v667 | --v668 | --v669 | --v670]')
     }
     const image = readFileSync(source)
     const { entry, blocks, firmware } = findDiskOs(image)
@@ -477,6 +477,8 @@ function main([source, destination, ...options]) {
     if (sh101) defines.push('-DSH101_LABEL')
     if (switch8) defines.push('-DSWITCH8')
     if (variable8) defines.push('-DVARIABLE8')
+    if (env2Adsr) defines.push('-DENV2_ADSR')
+    if (trimStart) defines.push('-DTRIM_START')
     if (saveGlide) defines.push('-DSAVE_GLIDE')
     if (square) defines.push('-DSQUARE_TEST')
     if (mono) defines.push('-DMONO_101')
@@ -505,6 +507,18 @@ function main([source, destination, ...options]) {
         }
         Buffer.from('eb01905589e5816606fffe5dcf', 'hex').copy(firmware, monitor)
         installMidiHooks(firmware, payload, segment)
+        if (env2Adsr) {
+            installCrushHook(firmware, 0x1417c, '268a441cd7', payload.readUInt16LE(56), segment)
+            for (const [pos, old, replacement] of [
+                [0x141c8, '262a6414', '2a26fc03'],
+                [0x14205, '262a4415', '2a06fd03'],
+                [0x1424f, '268a4416', '8a06fe03'],
+                [0x1423a, '262a4c17', '2a0eff03'],
+            ]) {
+                if (firmware.subarray(pos,pos+4).toString('hex') !== old) throw Error('Unexpected ENV2 read')
+                Buffer.from(replacement,'hex').copy(firmware,pos)
+            }
+        }
         installCrushHook(firmware, 0x1419d, '268a440bd7', payload.readUInt16LE(14), segment)
         installCrushHook(firmware, 0x14067, '268a4407d7', payload.readUInt16LE(16), segment)
         installCrushHook(firmware, 0x14070, '268a4408b62b', payload.readUInt16LE(18), segment)
@@ -597,7 +611,7 @@ function main([source, destination, ...options]) {
         if (v451) installV451Features(firmware, assembleDiskPayload(nasm, 'v451-features.asm'), payload)
     }
     if (!env2) payload.copy(firmware, cave, 0, mainBytes)
-    const version = variable8 ? 0x0644 : switch8 ? 0x0643 : saveGlide ? 0x0642 : jungleEnd ? 0x0641 : jungle ? 0x0640 : programOne ? 0x063f : repeatRender ? 0x063e : audition ? 0x063d : renderChops ? 0x063c : paired ? 0x0638 : mode === '--v655' ? 0x0637 : sendTrace ? 0x0636 : persist ? 0x0635 : working ? 0x0634 : goConfirm ? 0x0633 : gain ? 0x0632 : phrases ? 0x062c : trace ? 0x062b : slices ? 0x062a : out8 ? 0x0629 : chop ? 0x0628 : slots ? 0x0624 : readITP ? 0x0623 : direction ? 0x0622 : diagPing ? 0x0621 : nativePing ? 0x0620 : ping ? 0x061f : os63 ? 0x061e : fx ? 0x061d : squareCh2 ? 0x061c : os62 ? 0x0614 : squareSustain ? 0x061b : squareLegato ? 0x061a : sh101 ? 0x0619 : square ? 0x0618 : mono ? 0x0617 : wheels ? 0x0616 : auto ? 0x0615 : glide ? 0x0614 : release ? 0x060a : tracking ? 0x0445 : env2 ? 0x0444 : v451 ? 0x0433 : presetBank ? 0x0443 : heldCrush ? 0x043d : noteCrush ? 0x0442 : patchedVersion
+    const version = trimStart ? 0x0646 : env2Adsr ? 0x0645 : variable8 ? 0x0644 : switch8 ? 0x0643 : saveGlide ? 0x0642 : jungleEnd ? 0x0641 : jungle ? 0x0640 : programOne ? 0x063f : repeatRender ? 0x063e : audition ? 0x063d : renderChops ? 0x063c : paired ? 0x0638 : mode === '--v655' ? 0x0637 : sendTrace ? 0x0636 : persist ? 0x0635 : working ? 0x0634 : goConfirm ? 0x0633 : gain ? 0x0632 : phrases ? 0x062c : trace ? 0x062b : slices ? 0x062a : out8 ? 0x0629 : chop ? 0x0628 : slots ? 0x0624 : readITP ? 0x0623 : direction ? 0x0622 : diagPing ? 0x0621 : nativePing ? 0x0620 : ping ? 0x061f : os63 ? 0x061e : fx ? 0x061d : squareCh2 ? 0x061c : os62 ? 0x0614 : squareSustain ? 0x061b : squareLegato ? 0x061a : sh101 ? 0x0619 : square ? 0x0618 : mono ? 0x0617 : wheels ? 0x0616 : auto ? 0x0615 : glide ? 0x0614 : release ? 0x060a : tracking ? 0x0445 : env2 ? 0x0444 : v451 ? 0x0433 : presetBank ? 0x0443 : heldCrush ? 0x043d : noteCrush ? 0x0442 : patchedVersion
     let diskOs = firmware
     if (gain) {
         const extra = assembleDiskPayload(nasm, 'sample-gain.asm', working ? ['-DGO_CONFIRM','-DGAIN_WORKING', ...(jungle ? ['-DJUNGLE'] : []), ...(repeatRender ? ['-DREPEAT_RENDER'] : []), ...(renderChops ? ['-DRENDER_CHOPS'] : []), ...(paired ? ['-DPAIRED'] : []), ...(persist ? ['-DPERSIST'] : [])] : goConfirm ? ['-DGO_CONFIRM'] : [])

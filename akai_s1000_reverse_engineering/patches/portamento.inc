@@ -30,8 +30,10 @@ glide_cc:
     je fx_cc
 %endif
 %ifdef AUTO_GLIDE
+%ifndef ENV2_ADSR
     cmp dl, 68
     je .legato
+%endif
     cmp dl, 123
     je .clear
     cmp dl, 120
@@ -43,6 +45,12 @@ glide_cc:
     mov byte KEYS:[held_count+bx], 0
     pop bx
     jmp receive_cc
+%endif
+%ifdef ENV2_ADSR
+.normal:
+    jmp receive_cc
+%else
+%ifdef AUTO_GLIDE
 .legato:
     push bx
     push dx
@@ -80,6 +88,7 @@ glide_cc:
     pop dx
     pop bx
     retf
+%endif
 
 note_on:
     pusha
@@ -280,8 +289,15 @@ time times 16 db 0
 last_note times 16 db 0
 offset times 16 dw 0
 start times 16 dw 0
+%ifdef ENV2_ADSR
+; advance skips zero offsets. initialize_voice writes both before use.
+total equ 5480h
+remaining equ 54a0h
+env2_bank times 64 db 0
+%else
 total times 16 dw 0
 remaining times 16 dw 0
+%endif
 program_size dw 150
 program_glide times 434 db default_time
 %ifdef AUTO_GLIDE

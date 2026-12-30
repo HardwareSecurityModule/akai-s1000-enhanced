@@ -33,6 +33,11 @@ dw fx_levels, wet_gain
 %endif
 %endif
 %endif
+%ifdef ENV2_ADSR
+dw prepare_env2
+; Move the two glide counters into renderer padding at 3F40:06C0.
+; Their old 64 bytes become the four per-channel ENV2 banks.
+%endif
 attack_cc: times 16 db 0
 pending_cutoff: db 0
 voice_cutoff: times 16 db 0
@@ -72,6 +77,75 @@ voice_active equ 0B8h
 receive_cc:
     push bp
     mov bp, sp
+%ifdef ENV2_ADSR
+    cmp dl,74
+    je .cutoff
+    pusha
+    cbw                         ; AL = MIDI channel 0..15
+    xchg ax,bx
+    mov al,dh
+    or al,80h
+    mov si,.direct
+.lookup:
+    cmp dl,cs:[si]
+    je .found
+    add si,3
+    cmp si,.end
+    jb .lookup
+    cmp dl,106
+    jne .adsr
+    mov cl,64
+    call bipolar
+    mov cs:[attack_cc+bx],al
+    jmp short .done
+.direct:
+    db 5
+    dw time
+    db 65
+    dw enabled
+    db 68
+    dw legato
+    db 20
+    dw start_cc
+    db 75
+    dw depth_cc
+    db 76
+    dw follow_cc
+.end:
+.found:
+    add bx,cs:[si+1]
+    jmp short .save
+.adsr:
+    sub dl,102
+    cmp dl,8
+    ja .fallback
+    mov al,dl
+    shl al,4
+    add bl,al
+    add bx,envelope_cc
+    cmp dl,5
+    jb .scale
+    add bx,env2_bank-envelope_cc-80
+.scale:
+    mov al,dh
+    mov cl,99
+    mul cl
+    mov cl,127
+    div cl
+    or al,80h
+.save:
+    mov cs:[bx],al
+.done:
+    popa
+    pop bp
+    retf
+.fallback:
+    popa
+    cmp dl,7Ah
+    jae .return
+    add word [bp+2],15h
+    jmp short .return
+%else
 %ifdef ATTACK_TRACK
     cmp dl, 106
     jne .other_cc
@@ -150,6 +224,7 @@ receive_cc:
     mov CCSEG [envelope_cc+bx], al
     popa
     jmp short .return
+%endif
 .cutoff:
     pusha
     mov bl, al
@@ -193,12 +268,28 @@ receive_cc:
 
 ; Copy the selected keygroup's four envelope values to per-note scratch.
 ; The stock calculators read this scratch so modulation and presets stay intact.
+%ifdef ENV2_ADSR
+; ENV1 has consumed scratch by 1417C. Reuse it for the stock ENV2 math.
+prepare_env2:
+    pusha
+    lea di,[si+14h]
+    mov bx,env2_bank-envelope_cc
+    jmp short prepare_common
+%endif
 prepare_envelope:
     pusha
     xor bx, bx
+%ifdef ENV2_ADSR
+    lea di, [si+envelope1_offset]
+prepare_common:
+    mov al,[68BCh]
+    and ax,15
+    add bx,ax
+%else
     mov bl, [68BCh]
     and bl, 15
     lea di, [si+envelope1_offset]
+%endif
     mov si, envelope_parameters
     mov cx, 4
 .parameter:
@@ -215,8 +306,16 @@ prepare_envelope:
     inc di
     add bx, 16
     loop .parameter
+%ifdef ENV2_ADSR
+    ; DI points to the velocity field following the chosen ADSR.
+    mov al,es:[di]
+    mov bp,sp
+    mov [bp+14],al
+    popa
+%else
     popa
     mov al, es:[si+envelope1_offset+4]
+%endif
     xlatb
     retf
 
@@ -235,11 +334,22 @@ offset_sample:
     cmp bl, 15
     ja .done
     mov bl, CCSEG [start_cc+bx]
+%ifdef TRIM_START
+    sub bl, 80h                 ; clear presence flag, borrow if unset
+    jc .done
+    mov bp, bx
+    mov si, [68B8h]
+    ; NO LOOPS and ONE SHOT use trim end. Rendered chops have
+    ; empty loop records, even when the original had a valid loop.
+    cmp byte es:[si+19], 2
+    jae .trim
+%else
     test bl, 80h
     jz .done
     mov bp, bx
     and bp, 127
     mov si, [68B8h]
+%endif
 
     ; DI:CX is the exclusive upper bound, in sample-relative frames.
     ; The L6009's initial endpoint is aligned down in absolute addresses.
